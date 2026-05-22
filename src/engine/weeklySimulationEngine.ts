@@ -1,0 +1,452 @@
+import { DEFENSIVE_SCHEMES, OFFENSIVE_SCHEMES } from '../data/schemes';
+import { getCpuResultsForWeek, simulatePrimaryLeagueCpuGamesForWeek } from './cpuWeeklySimulationEngine';
+import {
+  applyWeeklyRecruitingContactUpdates,
+  getActiveRecruitingSummary,
+} from './recruitingContactEngine';
+import {
+  applyWeeklyOfferReviewUpdates,
+  getOfferReviewSummary,
+} from './recruitingOfferEngine';
+import { applyWeeklyOfferSoftResponseUpdates, getLatestOfferFollowUpNotes } from './recruitingOfferFollowUpEngine';
+import { applyWeeklyDecisionStageUpdates, getDecisionStageSummary } from './recruitingDecisionStageEngine';
+import { applyWeeklyDecisionResponseUpdates, getDecisionResponseSummary } from './recruitingDecisionResponseEngine';
+import {
+  applyWeeklyRecruitingBoardUpdates,
+  getLatestRecruitingBoardUpdates,
+  getRecruitingBoardSummaryCounts,
+} from './recruitingReadinessEngine';
+import {
+  getCompletedGameResultForWeek,
+  getCurrentSelectedTeamGameForWeek,
+  getUpcomingOpponentForWeek,
+} from './scheduleEngine';
+import { getSelectedTeamStanding } from './standingsEngine';
+import { advanceCareerSaveWeek } from '../state/careerStore';
+import { validateRotation } from './rotationEngine';
+import { canAdvanceWeek, getCurrentSeasonLabel, getMaxAdvanceWeek, getNextWeekNumber } from './seasonEngine';
+import type {
+  CareerSave,
+  WeeklyContextSnapshot,
+  WeeklySummaryRotationStatus,
+  WeeklySummarySnapshot,
+} from '../models/CareerSave';
+import {
+  getSelectedTeamFromCareerSave,
+  getSelectedTeamStandingFromCareerSave,
+  updateCareerSaveWeeklyContext,
+} from '../state/careerStore';
+
+export interface RotationReadinessSummary {
+  hasSavedRotation: boolean;
+  isValid: boolean;
+  status: 'missing' | 'warning' | 'ready';
+  message: string;
+  warnings: string[];
+  totalMinutes: number | null;
+  starterCount: number;
+}
+
+export interface SelectedTeamWeeklyContext {
+  coachName: string;
+  selectedTeamName: string;
+  leagueLevel: string;
+  currentSeason: number;
+  currentSeasonLabel: string;
+  currentWeek: number;
+  nextWeek: number;
+  canAdvanceWeek: boolean;
+  currentStandingLabel: string;
+  boardExpectations: string[];
+  jobSecurity: string;
+  preferredOffensiveSchemeLabel: string;
+  preferredDefensiveSchemeLabel: string;
+  hasSavedRotation: boolean;
+}
+
+export interface WeeklyPlaceholderEvents {
+  recentResults: string[];
+  otherResults: string[];
+  leagueNews: string[];
+  playerDevelopmentNotes: string[];
+  recruitingUpdates: string[];
+  boardConfidence: string[];
+}
+
+export interface CurrentWeekSummary {
+  headline: string;
+  subheadline: string;
+  context: SelectedTeamWeeklyContext;
+  weeklyContext: WeeklyContextSnapshot;
+  rotationReadiness: RotationReadinessSummary;
+  placeholders: WeeklyPlaceholderEvents;
+}
+
+export interface AdvanceWeekResult {
+  ok: boolean;
+  blockedReason?: 'missingCareer' | 'missingTeam' | 'missingRotation' | 'seasonComplete' | 'pendingGame' | 'missingWeeklyContext';
+  message: string;
+  warnings: string[];
+  nextCareerSave?: CareerSave;
+  weeklySummary?: WeeklySummarySnapshot;
+}
+
+interface WeeklyCompletionSummary {
+  cpuGamesSimulated: number;
+  notableCpuResult: string | null;
+}
+
+export function getLatestWeeklySummary(careerSave: CareerSave): WeeklySummarySnapshot | null {
+  return careerSave.state.weeklySummaries[careerSave.state.weeklySummaries.length - 1] || null;
+}
+
+export function buildWeeklyContextSnapshot(
+  careerSave: CareerSave,
+  week = careerSave.state.week,
+  rotationReadinessOverride?: RotationReadinessSummary,
+): WeeklyContextSnapshot {
+  const rotationReadiness = rotationReadinessOverride || getRotationReadiness(careerSave);
+  const upcomingGame = getUpcomingOpponentForWeek(careerSave, week);
+
+  return {
+    currentWeek: week,
+    generatedAt: new Date().toISOString(),
+    upcomingGame,
+    previewNotes: upcomingGame
+      ? [
+        upcomingGame.previewNote,
+        upcomingGame.opponentProjectedStanding
+          ? `${upcomingGame.opponentTeamName} is projected around rank #${upcomingGame.opponentProjectedStanding}.`
+          : 'Projected standings context will improve once schedule and simulation are connected.',
+      ]
+      : ['No upcoming opponent is available for this week yet.'],
+    rotationReadiness: rotationReadiness.status,
+    boardConfidencePlaceholder: 'Board confidence is being tracked, but performance evaluation will activate after real match results are connected.',
+  };
+}
+
+export function getEffectiveWeeklyContext(careerSave: CareerSave): WeeklyContextSnapshot {
+  const persistedContext = careerSave.state.weeklyContext;
+  if (persistedContext && persistedContext.currentWeek === careerSave.state.week) {
+    return persistedContext;
+  }
+  return buildWeeklyContextSnapshot(careerSave, careerSave.state.week);
+}
+
+export function getRotationReadiness(careerSave: CareerSave): RotationReadinessSummary {
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  if (!selectedTeam?.rotation) {
+    return {
+      hasSavedRotation: false,
+      isValid: false,
+      status: 'missing',
+      message: 'No saved rotation yet. Set your rotation before simulating games.',
+      warnings: ['No saved rotation yet. Set your rotation before simulating games.'],
+      totalMinutes: null,
+      starterCount: 0,
+    };
+  }
+
+  const validatedRotation = validateRotation(selectedTeam.rotation, selectedTeam.roster || []);
+  const starterCount = validatedRotation.slots.filter((slot) => slot.isStarter).length;
+  if (validatedRotation.warnings.length) {
+    return {
+      hasSavedRotation: true,
+      isValid: validatedRotation.isValid,
+      status: 'warning',
+      message: 'Rotation saved with warnings. Review before simulating games.',
+      warnings: validatedRotation.warnings,
+      totalMinutes: validatedRotation.totalMinutes,
+      starterCount,
+    };
+  }
+
+  return {
+    hasSavedRotation: true,
+    isValid: true,
+    status: 'ready',
+    message: 'Rotation ready.',
+    warnings: [],
+    totalMinutes: validatedRotation.totalMinutes,
+    starterCount,
+  };
+}
+
+export function getSelectedTeamWeeklyContext(careerSave: CareerSave): SelectedTeamWeeklyContext {
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  const standing = getSelectedTeamStanding(careerSave) || getSelectedTeamStandingFromCareerSave(careerSave);
+  const rotationReadiness = getRotationReadiness(careerSave);
+
+  return {
+    coachName: careerSave.coach.name,
+    selectedTeamName: selectedTeam?.name || 'No selected team',
+    leagueLevel: selectedTeam?.leagueLevel || 'unknown',
+    currentSeason: careerSave.state.season,
+    currentSeasonLabel: getCurrentSeasonLabel(careerSave),
+    currentWeek: careerSave.state.week,
+    nextWeek: getNextWeekNumber(careerSave),
+    canAdvanceWeek: canAdvanceWeek(careerSave),
+    currentStandingLabel: standing ? `#${standing.rank} · ${standing.wins}-${standing.losses}` : 'Not available yet',
+    boardExpectations: careerSave.acceptedContract.boardExpectations || [],
+    jobSecurity: careerSave.acceptedContract.jobSecurityLabel || careerSave.state.jobState?.jobSecurity || 'Not assigned',
+    preferredOffensiveSchemeLabel: careerSave.preferredOffensiveScheme
+      ? OFFENSIVE_SCHEMES[careerSave.preferredOffensiveScheme].label
+      : '—',
+    preferredDefensiveSchemeLabel: careerSave.preferredDefensiveScheme
+      ? DEFENSIVE_SCHEMES[careerSave.preferredDefensiveScheme].label
+      : '—',
+    hasSavedRotation: rotationReadiness.hasSavedRotation,
+  };
+}
+
+export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlaceholderEvents {
+  const context = getSelectedTeamWeeklyContext(careerSave);
+  const latestSummary = getLatestWeeklySummary(careerSave);
+  const currentWeekResult = getCompletedGameResultForWeek(careerSave, careerSave.state.week);
+  const latestCompletedResult = careerSave.state.completedGames[careerSave.state.completedGames.length - 1] || null;
+  const latestResolvedWeek = latestSummary?.week || (currentWeekResult ? careerSave.state.week : null);
+  const cpuResults = latestResolvedWeek ? getCpuResultsForWeek(careerSave, latestResolvedWeek) : [];
+  const recruitingCounts = getRecruitingBoardSummaryCounts(careerSave);
+  const activeRecruitingSummary = getActiveRecruitingSummary(careerSave);
+  const offerReviewSummary = getOfferReviewSummary(careerSave);
+  const latestFollowUpNotes = getLatestOfferFollowUpNotes(careerSave, 3);
+  const decisionStageSummary = getDecisionStageSummary(careerSave);
+  const decisionResponseSummary = getDecisionResponseSummary(careerSave);
+  const recruitingUpdates = getLatestRecruitingBoardUpdates(careerSave, 3);
+
+  return {
+    recentResults: currentWeekResult
+      ? [
+        currentWeekResult.summaryText,
+        ...currentWeekResult.keyFactors,
+      ]
+      : latestCompletedResult
+        ? [
+          `Latest completed game: ${latestCompletedResult.homeScore}-${latestCompletedResult.awayScore}`,
+          latestCompletedResult.summaryText,
+        ]
+        : latestSummary
+          ? [`Latest summary: ${latestSummary.headline}`, latestSummary.summaryText]
+          : ['No official results yet. Match simulation is not connected.', 'Recent results will populate once weekly match simulation is connected.'],
+    otherResults: cpuResults.length
+      ? cpuResults.slice(0, 3).map((result) => `${result.summaryText}`)
+      : ['Other league results will appear here once CPU weekly simulation runs for the completed week.'],
+    leagueNews: [
+      'League news will become active once weekly match simulation is connected.',
+    ],
+    playerDevelopmentNotes: [
+      'Player development notes will appear here once weekly progression is connected.',
+      'No player ratings are being changed in this pass.',
+    ],
+    recruitingUpdates: recruitingCounts.watchlistedCount
+      ? [
+        `Watchlisted recruits: ${recruitingCounts.watchlistedCount}.`,
+        `Ready to pursue: ${recruitingCounts.readyToPursueCount}.`,
+        `Need more scouting: ${recruitingCounts.scoutMoreFirstCount}.`,
+        `Active recruiting threads: ${activeRecruitingSummary.activeRecruitCount}.`,
+        `Warm leads: ${activeRecruitingSummary.warmLeadsCount}.`,
+        `Needs follow-up: ${activeRecruitingSummary.needsFollowUpCount}.`,
+        `Draft offers: ${offerReviewSummary.draftCount}.`,
+        `Prepared offers: ${offerReviewSummary.preparedCount}.`,
+        `Sent or under review offers: ${offerReviewSummary.sentCount + offerReviewSummary.underReviewCount}.`,
+        `Offer follow-up targets: ${offerReviewSummary.needsFollowUpCount}.`,
+        `Offers near decision: ${decisionStageSummary.offersNearDecisionCount}.`,
+        `Stalled decision offers: ${decisionStageSummary.stalledDecisionOffersCount}.`,
+        `Very-close offers: ${decisionResponseSummary.veryCloseOffersCount}.`,
+        `Offers needing reassurance: ${decisionResponseSummary.offersNeedingReassuranceCount}.`,
+        ...recruitingUpdates.map((update) => `${update.recruitName}: ${update.suggestedAction}. ${update.readinessLabel}.`),
+        ...activeRecruitingSummary.latestContactNotes.map((note) => note),
+        ...offerReviewSummary.latestReviewNotes,
+        ...latestFollowUpNotes,
+        ...decisionStageSummary.latestDecisionNotes,
+        ...decisionResponseSummary.latestDecisionResponseNotes,
+      ]
+      : [
+        'No recruits are on the board yet. Add prospects to your recruiting board to start weekly updates.',
+      ],
+    boardConfidence: [
+      'Board confidence is being tracked, but performance evaluation will activate after real match results are connected.',
+      `Current job security label: ${context.jobSecurity}.`,
+    ],
+  };
+}
+
+export function getCurrentWeekSummary(careerSave: CareerSave): CurrentWeekSummary {
+  const context = getSelectedTeamWeeklyContext(careerSave);
+  const weeklyContext = getEffectiveWeeklyContext(careerSave);
+  const rotationReadiness = getRotationReadiness(careerSave);
+  const placeholders = buildWeeklyPlaceholderEvents(careerSave);
+
+  return {
+    headline: `${context.selectedTeamName} · Week ${context.currentWeek}`,
+    subheadline: `${context.coachName} · ${context.currentSeasonLabel} · ${context.currentStandingLabel}`,
+    context,
+    weeklyContext,
+    rotationReadiness,
+    placeholders,
+  };
+}
+
+function buildAdvanceWeekEvents(
+  rotationReadiness: RotationReadinessSummary,
+  hasCompletedGame: boolean,
+  completionSummary: WeeklyCompletionSummary,
+): string[] {
+  return [
+    'Rotation checked',
+    'Board reviewed team direction',
+    'Scouting department waiting for assignments',
+    hasCompletedGame ? 'Native quick game simulation completed and saved' : 'No official match simulation yet',
+    completionSummary.cpuGamesSimulated
+      ? `${completionSummary.cpuGamesSimulated} additional primary league CPU games were simulated`
+      : 'No additional primary league CPU games were needed before advancing',
+    completionSummary.notableCpuResult || 'Notable CPU league results will become richer in a later pass.',
+    rotationReadiness.status === 'warning'
+      ? 'Rotation warnings were carried into the next week'
+      : 'Rotation state preserved for the next week',
+  ];
+}
+
+function buildAdvanceWeekNotes(rotationReadiness: RotationReadinessSummary): string[] {
+  if (rotationReadiness.warnings.length) {
+    return [...rotationReadiness.warnings];
+  }
+  return [
+    'Full match simulation is not connected yet.',
+    'Selected team, roster, and saved rotation were preserved.',
+  ];
+}
+
+function buildWeeklySummarySnapshot(
+  careerSave: CareerSave,
+  rotationReadiness: RotationReadinessSummary,
+  completionSummary: WeeklyCompletionSummary,
+): WeeklySummarySnapshot {
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  const currentWeekResult = getCompletedGameResultForWeek(careerSave, careerSave.state.week);
+  const selectedTeamName = selectedTeam?.name || 'Unknown Team';
+  const selectedTeamId = selectedTeam?.id || careerSave.selectedTeamId;
+  const currentWeek = careerSave.state.week;
+  const createdAt = new Date().toISOString();
+  const rotationStatus: WeeklySummaryRotationStatus = rotationReadiness.status;
+
+  return {
+    id: `weekly_summary_${careerSave.state.season}_${currentWeek}_${selectedTeamId}_${createdAt}`,
+    season: careerSave.state.season,
+    week: currentWeek,
+    createdAt,
+    selectedTeamId,
+    selectedTeamName,
+    headline: `Week ${currentWeek} Summary`,
+    summaryText: currentWeekResult
+      ? currentWeekResult.summaryText
+      : 'Your team completed the week. Full match simulation is not connected yet, but your rotation and career state were preserved.',
+    rotationStatus,
+    events: currentWeekResult
+      ? [...currentWeekResult.keyFactors, ...buildAdvanceWeekEvents(rotationReadiness, true, completionSummary)]
+      : buildAdvanceWeekEvents(rotationReadiness, false, completionSummary),
+    notes: currentWeekResult
+      ? [
+        currentWeekResult.selectedGamePlanUsed
+          ? 'A saved projected game plan was used in the quick simulation.'
+          : 'The quick simulation used the projected default coaching approach.',
+        completionSummary.cpuGamesSimulated
+          ? `Primary league CPU results were added for Week ${currentWeek}.`
+          : `No new primary league CPU results were needed for Week ${currentWeek}.`,
+        ...buildAdvanceWeekNotes(rotationReadiness),
+      ]
+      : buildAdvanceWeekNotes(rotationReadiness),
+  };
+}
+
+export function advanceWeek(careerSave: CareerSave | null): AdvanceWeekResult {
+  if (!careerSave) {
+    return {
+      ok: false,
+      blockedReason: 'missingCareer',
+      message: 'No active career save is loaded.',
+      warnings: [],
+    };
+  }
+
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  if (!selectedTeam) {
+    return {
+      ok: false,
+      blockedReason: 'missingTeam',
+      message: 'The selected team could not be found in this career save.',
+      warnings: [],
+    };
+  }
+
+  if (!canAdvanceWeek(careerSave)) {
+    return {
+      ok: false,
+      blockedReason: 'seasonComplete',
+      message: `The placeholder regular season currently ends at Week ${getMaxAdvanceWeek(careerSave)}.`,
+      warnings: [],
+    };
+  }
+
+  const rotationReadiness = getRotationReadiness(careerSave);
+  if (!rotationReadiness.hasSavedRotation) {
+    return {
+      ok: false,
+      blockedReason: 'missingRotation',
+      message: 'Set your rotation before advancing the week.',
+      warnings: rotationReadiness.warnings,
+    };
+  }
+
+  const currentWeekGame = getCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week);
+  if (!currentWeekGame) {
+    return {
+      ok: false,
+      blockedReason: 'missingWeeklyContext',
+      message: 'A valid scheduled game context could not be confirmed for the current week. Reopen Weekly Summary or Scheduled Game Details before advancing.',
+      warnings: [],
+    };
+  }
+
+  const hasCompletedSelectedTeamGame = Boolean(
+    getCompletedGameResultForWeek(careerSave, careerSave.state.week)
+    || currentWeekGame.played
+    || currentWeekGame.status === 'completed',
+  );
+  if (!hasCompletedSelectedTeamGame) {
+    return {
+      ok: false,
+      blockedReason: 'pendingGame',
+      message: 'Simulate the scheduled game before advancing the week.',
+      warnings: [],
+    };
+  }
+
+  const cpuSimulation = simulatePrimaryLeagueCpuGamesForWeek(careerSave, careerSave.state.week);
+  const completionSummary: WeeklyCompletionSummary = {
+    cpuGamesSimulated: cpuSimulation.simulatedGames,
+    notableCpuResult: cpuSimulation.notableResult,
+  };
+
+  const recruitingUpdatedCareerSave = applyWeeklyRecruitingBoardUpdates(cpuSimulation.nextCareerSave);
+  const recruitingContactUpdatedCareerSave = applyWeeklyRecruitingContactUpdates(recruitingUpdatedCareerSave);
+  const offerReviewedCareerSave = applyWeeklyOfferReviewUpdates(recruitingContactUpdatedCareerSave);
+  const offerSoftResponseCareerSave = applyWeeklyOfferSoftResponseUpdates(offerReviewedCareerSave);
+  const decisionStageUpdatedCareerSave = applyWeeklyDecisionStageUpdates(offerSoftResponseCareerSave);
+  const decisionResponseUpdatedCareerSave = applyWeeklyDecisionResponseUpdates(decisionStageUpdatedCareerSave);
+  const weeklySummary = buildWeeklySummarySnapshot(decisionResponseUpdatedCareerSave, rotationReadiness, completionSummary);
+  const nextWeek = getNextWeekNumber(careerSave);
+  const advancedCareerSave = advanceCareerSaveWeek(decisionResponseUpdatedCareerSave, nextWeek, weeklySummary);
+  const refreshedWeeklyContext = buildWeeklyContextSnapshot(advancedCareerSave, nextWeek);
+  const nextCareerSave = updateCareerSaveWeeklyContext(advancedCareerSave, refreshedWeeklyContext);
+
+  return {
+    ok: true,
+    message: rotationReadiness.warnings.length
+      ? `Advanced to Week ${nextWeek}. Rotation warnings were preserved, and ${cpuSimulation.simulatedGames} primary league CPU games were finalized.`
+      : `Advanced to Week ${nextWeek}. ${cpuSimulation.simulatedGames} primary league CPU games were finalized.`,
+    warnings: rotationReadiness.warnings,
+    nextCareerSave,
+    weeklySummary,
+  };
+}

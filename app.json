@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Liga Endesa Manager",
+    "slug": "liga-endesa-manager",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.endesa.ligaendesamanager"
+    },
+    "android": {
+      "package": "com.endesa.ligaendesamanager",
+      "adaptiveIcon": {
+        "backgroundColor": "#07090F"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
