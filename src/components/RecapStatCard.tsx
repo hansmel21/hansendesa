@@ -46,11 +46,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(248,113,113,0.20)',
   },
   cardNeutral: {
-    backgroundColor: '#0F1622',
-    borderColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#101013',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   label: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -65,10 +65,10 @@ const styles = StyleSheet.create({
     color: '#FCA5A5',
   },
   valueNeutral: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
   },
   caption: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

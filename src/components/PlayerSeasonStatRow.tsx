@@ -53,10 +53,10 @@ export default function PlayerSeasonStatRow({ row, onPress }: PlayerSeasonStatRo
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 8,
   },
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   playerName: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   pointsAverage: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -94,12 +94,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   averageItem: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 11,
     fontWeight: '700',
   },
   totalLine: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 11,
     lineHeight: 16,
   },

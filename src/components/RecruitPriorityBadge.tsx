@@ -12,9 +12,9 @@ function getTone(priority: RecruitBoardPriority) {
     return { backgroundColor: 'rgba(239,68,68,0.14)', borderColor: 'rgba(239,68,68,0.28)', color: '#FCA5A5' };
   }
   if (priority === 'Medium') {
-    return { backgroundColor: 'rgba(245,166,35,0.14)', borderColor: 'rgba(245,166,35,0.28)', color: '#F5A623' };
+    return { backgroundColor: 'rgba(231,106,51,0.14)', borderColor: 'rgba(231,106,51,0.28)', color: '#E76A33' };
   }
-  return { backgroundColor: 'rgba(59,130,246,0.14)', borderColor: 'rgba(59,130,246,0.28)', color: '#93C5FD' };
+  return { backgroundColor: 'rgba(59,130,246,0.14)', borderColor: 'rgba(59,130,246,0.28)', color: '#E76A33' };
 }
 
 export default function RecruitPriorityBadge({ priority }: RecruitPriorityBadgeProps) {

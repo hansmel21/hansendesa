@@ -65,10 +65,10 @@ export default function PlayerProfileHeader({ profile }: PlayerProfileHeaderProp
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 16,
     gap: 14,
   },
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   name: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 20,
     fontWeight: '800',
   },
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   role: {
-    color: '#93C5FD',
+    color: '#E76A33',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -103,17 +103,17 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.28)',
+    borderColor: 'rgba(231,106,51,0.28)',
   },
   overallValue: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 24,
     fontWeight: '900',
   },
   overallLabel: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   metric: {
     flexGrow: 1,
     minWidth: '22%',
-    backgroundColor: '#141C2B',
+    backgroundColor: '#16161A',
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 10,
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   metricValue: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 16,
     fontWeight: '800',
   },

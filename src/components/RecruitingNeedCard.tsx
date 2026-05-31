@@ -24,10 +24,10 @@ export default function RecruitingNeedCard({ need }: RecruitingNeedCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 8,
   },
@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -47,17 +47,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
   },
   priorityText: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 11,
     fontWeight: '800',
   },
   line: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

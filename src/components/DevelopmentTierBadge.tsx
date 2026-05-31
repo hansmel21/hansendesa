@@ -9,8 +9,8 @@ interface DevelopmentTierBadgeProps {
 
 function getTone(label: DevelopmentOutlookLabel) {
   if (label === 'High Growth Candidate') return { bg: 'rgba(34,197,94,0.14)', border: 'rgba(34,197,94,0.28)', color: '#86EFAC' };
-  if (label === 'Steady Growth' || label === 'Role Player Growth') return { bg: 'rgba(59,130,246,0.14)', border: 'rgba(59,130,246,0.28)', color: '#93C5FD' };
-  if (label === 'Limited Growth' || label === 'Near Peak') return { bg: 'rgba(245,166,35,0.14)', border: 'rgba(245,166,35,0.28)', color: '#F5A623' };
+  if (label === 'Steady Growth' || label === 'Role Player Growth') return { bg: 'rgba(59,130,246,0.14)', border: 'rgba(59,130,246,0.28)', color: '#E76A33' };
+  if (label === 'Limited Growth' || label === 'Near Peak') return { bg: 'rgba(231,106,51,0.14)', border: 'rgba(231,106,51,0.28)', color: '#E76A33' };
   return { bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.28)', color: '#FCA5A5' };
 }
 

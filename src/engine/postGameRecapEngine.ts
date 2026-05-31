@@ -1,8 +1,9 @@
 import type { CareerSave } from '../models/CareerSave';
-import type { PlayerGameStats } from '../models/Game';
+import type { PlayerGameStats, PlayByPlayEvent, TeamGameStats } from '../models/Game';
 import type { ProjectedGamePlan } from '../models/Schedule';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import { getSelectedTeamGameHistoryEntryById } from './gameHistoryEngine';
+import { getPlayByPlayHighlights } from './playByPlayEngine';
 
 export interface RecapStatSnapshot {
   label: string;
@@ -17,8 +18,12 @@ export interface PostGameRecapViewModel {
   subheadline: string;
   selectedTeamName: string;
   opponentName: string;
+  selectedTeamColor: string;
+  opponentTeamColor: string;
   resultLabel: 'Win' | 'Loss';
   finalScoreLabel: string;
+  selectedTeamScore: number;
+  opponentScore: number;
   venueLabel: 'Home' | 'Away';
   season: number;
   week: number;
@@ -29,6 +34,9 @@ export interface PostGameRecapViewModel {
   coachingReview: string;
   selectedTeamBoxScore: PlayerGameStats[];
   opponentBoxScore: PlayerGameStats[];
+  selectedTeamTotals: TeamGameStats | null;
+  opponentTeamTotals: TeamGameStats | null;
+  playByPlayHighlights: PlayByPlayEvent[];
   nextStepNotes: string[];
 }
 
@@ -56,10 +64,13 @@ export function getPostGameRecap(
     return null;
   }
 
+  const opponentTeam = careerSave.state.teams.find((team) => team.id === entry.opponentTeamId) || null;
   const margin = entry.selectedTeamScore - entry.opponentScore;
-  const totalPoints = entry.selectedTeamScore + entry.opponentScore;
-  const selectedTeamBoxScore = (completedGame?.playerStats || []).filter((stat) => stat.teamId === entry.selectedTeamId);
-  const opponentBoxScore = (completedGame?.playerStats || []).filter((stat) => stat.teamId === entry.opponentTeamId);
+  const selectedTeamBoxScore = completedGame?.playerStats.filter((stat) => stat.teamId === entry.selectedTeamId) || [];
+  const opponentBoxScore = completedGame?.playerStats.filter((stat) => stat.teamId === entry.opponentTeamId) || [];
+  const selectedTeamTotals = completedGame?.teamStats?.[entry.selectedTeamId] || null;
+  const opponentTeamTotals = completedGame?.teamStats?.[entry.opponentTeamId] || null;
+  const playByPlayHighlights = completedGame?.playByPlay?.length ? getPlayByPlayHighlights(completedGame.playByPlay, 8) : [];
 
   return {
     gameId: entry.gameId,
@@ -67,8 +78,12 @@ export function getPostGameRecap(
     subheadline: `${entry.selectedTeamName} ${entry.resultLabel === 'Win' ? 'vs' : 'against'} ${entry.opponentName} · ${entry.venueLabel}`,
     selectedTeamName: entry.selectedTeamName,
     opponentName: entry.opponentName,
+    selectedTeamColor: selectedTeam.primaryColor || '#1D1D22',
+    opponentTeamColor: opponentTeam?.primaryColor || '#1D1D22',
     resultLabel: entry.resultLabel,
     finalScoreLabel: entry.finalScoreLabel,
+    selectedTeamScore: entry.selectedTeamScore,
+    opponentScore: entry.opponentScore,
     venueLabel: entry.venueLabel,
     season: entry.season,
     week: entry.week,
@@ -76,51 +91,47 @@ export function getPostGameRecap(
     keyFactors: entry.keyFactors,
     statCards: [
       {
-        label: 'Result',
-        value: entry.resultLabel,
-        tone: entry.resultLabel === 'Win' ? 'positive' : 'warning',
-        caption: `${entry.selectedTeamName} ${entry.resultLabel === 'Win' ? 'closed the game out' : 'came up short'} in the native quick sim.`,
-      },
-      {
         label: 'Margin',
         value: `${margin > 0 ? '+' : ''}${margin}`,
         tone: getMarginTone(margin),
         caption: 'Selected-team score minus opponent score.',
       },
       {
-        label: 'Points Scored',
-        value: String(entry.selectedTeamScore),
-        tone: entry.selectedTeamScore >= 85 ? 'positive' : entry.selectedTeamScore <= 70 ? 'warning' : 'neutral',
-        caption: 'Selected-team output in the 40-minute quick simulation.',
-      },
-      {
-        label: 'Points Allowed',
-        value: String(entry.opponentScore),
-        tone: entry.opponentScore <= 72 ? 'positive' : entry.opponentScore >= 85 ? 'warning' : 'neutral',
-        caption: 'Opponent scoring allowed in the quick simulation.',
-      },
-      {
-        label: 'Total Points',
-        value: String(totalPoints),
-        tone: totalPoints >= 175 ? 'positive' : totalPoints <= 145 ? 'warning' : 'neutral',
-        caption: 'Combined scoring environment for the game shell.',
-      },
-      {
-        label: 'Venue',
-        value: entry.venueLabel,
+        label: 'FG',
+        value: selectedTeamTotals ? `${selectedTeamTotals.fgm}/${selectedTeamTotals.fga}` : '—',
         tone: 'neutral',
-        caption: `The selected team played this game on the ${entry.venueLabel.toLowerCase()} floor.`,
+        caption: 'Selected team field-goal line.',
+      },
+      {
+        label: '3PT',
+        value: selectedTeamTotals ? `${selectedTeamTotals.threePm}/${selectedTeamTotals.threePa}` : '—',
+        tone: 'neutral',
+        caption: 'Selected team three-point line.',
+      },
+      {
+        label: 'FT',
+        value: selectedTeamTotals ? `${selectedTeamTotals.ftm}/${selectedTeamTotals.fta}` : '—',
+        tone: 'neutral',
+        caption: 'Selected team free-throw line.',
+      },
+      {
+        label: 'TO',
+        value: selectedTeamTotals ? String(selectedTeamTotals.turnovers) : '—',
+        tone: 'neutral',
+        caption: 'Selected team turnovers.',
       },
     ],
     gamePlanSummary: getGamePlanSummary(entry.selectedGamePlanUsed),
-    coachingReview: entry.selectedGamePlanUsed?.coachingNote || 'Detailed tactical review is still lightweight, but saved box scores are now connected for completed selected-team games.',
+    coachingReview: entry.selectedGamePlanUsed?.coachingNote || 'The simulation used the projected default coaching approach.',
     selectedTeamBoxScore,
     opponentBoxScore,
+    selectedTeamTotals,
+    opponentTeamTotals,
+    playByPlayHighlights,
     nextStepNotes: [
       selectedTeamBoxScore.length
         ? 'Basic player box scores were saved at simulation time for this selected-team game.'
         : 'No player box score was saved for this game.',
-      'Possession-by-possession flow and live visuals remain intentionally deferred.',
       `The next scheduled week continues from the same saved career without altering the legacy prototype flow.`,
     ],
   };

@@ -39,10 +39,10 @@ export default function PlayerTrendCard({ trend }: PlayerTrendCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 8,
   },
@@ -51,18 +51,18 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   summary: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 13,
     lineHeight: 19,
     fontWeight: '700',
   },
   line: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },
   note: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     lineHeight: 18,
     fontWeight: '700',

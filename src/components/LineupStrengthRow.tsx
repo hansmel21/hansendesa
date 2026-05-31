@@ -23,13 +23,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   label: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     fontWeight: '700',
     flex: 1,
   },
   value: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 12,
     fontWeight: '800',
   },

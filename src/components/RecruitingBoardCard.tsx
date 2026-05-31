@@ -110,10 +110,10 @@ export default function RecruitingBoardCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 10,
   },
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   name: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 15,
     fontWeight: '800',
   },
@@ -154,12 +154,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   info: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 11,
     fontWeight: '700',
   },
   line: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },
@@ -172,28 +172,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#141B27',
+    backgroundColor: '#16161A',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
   priorityChipActive: {
-    backgroundColor: 'rgba(245,166,35,0.14)',
-    borderColor: 'rgba(245,166,35,0.28)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
+    borderColor: 'rgba(231,106,51,0.28)',
   },
   priorityChipText: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 11,
     fontWeight: '700',
   },
   priorityChipTextActive: {
-    color: '#F5A623',
+    color: '#E76A33',
   },
   compareChip: {
     alignSelf: 'flex-start',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#141B27',
+    backgroundColor: '#16161A',
     borderWidth: 1,
     borderColor: 'rgba(59,130,246,0.18)',
   },
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(59,130,246,0.28)',
   },
   compareChipText: {
-    color: '#93C5FD',
+    color: '#E76A33',
     fontSize: 11,
     fontWeight: '700',
   },

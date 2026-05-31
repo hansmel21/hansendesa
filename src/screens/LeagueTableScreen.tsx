@@ -1,142 +1,300 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Button from '../components/Button';
-import Card from '../components/Card';
-import LeagueTableRow from '../components/LeagueTableRow';
+import AppShell from '../components/AppShell';
 import { buildPrimaryLeagueTable } from '../engine/standingsEngine';
-import { getLatestCompletedRoundupTarget } from '../engine/weeklyRoundupEngine';
+import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import type { CareerSave } from '../models/CareerSave';
+
+const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', danger: '#E26060' };
+const FONT_MONO = 'monospace';
+
+const bottomNavItems = [
+  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'team', label: 'Team' },
+  { key: 'week', label: 'Week' },
+  { key: 'recruiting', label: 'Scouting' },
+  { key: 'league', label: 'League' },
+];
 
 interface LeagueTableScreenProps {
   careerSave: CareerSave;
   onBackToDashboard: () => void;
+  onOpenDashboard: () => void;
+  onOpenTeam: () => void;
+  onOpenWeek: () => void;
+  onOpenRecruiting: () => void;
   onOpenLatestRoundup: () => void;
+  onOpenGameHistory: () => void;
   onOpenLegacyPrototype: () => void;
   statusMessage?: string | null;
+}
+
+function BackArrow() {
+  return (
+    <View
+      style={{
+        width: 0,
+        height: 0,
+        borderTopWidth: 5,
+        borderBottomWidth: 5,
+        borderRightWidth: 8,
+        borderTopColor: 'transparent',
+        borderBottomColor: 'transparent',
+        borderRightColor: C.text0,
+      }}
+    />
+  );
+}
+
+function Monogram({ label, color }: { label: string; color: string }) {
+  return (
+    <View style={[styles.monogram, { backgroundColor: color }]}>
+      <Text style={styles.monogramText}>{label}</Text>
+    </View>
+  );
 }
 
 export default function LeagueTableScreen({
   careerSave,
   onBackToDashboard,
+  onOpenDashboard,
+  onOpenTeam,
+  onOpenWeek,
+  onOpenRecruiting,
   onOpenLatestRoundup,
-  onOpenLegacyPrototype,
+  onOpenGameHistory,
   statusMessage,
 }: LeagueTableScreenProps) {
-  const primaryTable = useMemo(() => buildPrimaryLeagueTable(careerSave), [careerSave]);
-  const latestRoundupTarget = useMemo(() => getLatestCompletedRoundupTarget(careerSave), [careerSave]);
+  const table = useMemo(() => buildPrimaryLeagueTable(careerSave), [careerSave]);
+  const selectedTeam = useMemo(() => getSelectedTeamFromCareerSave(careerSave), [careerSave]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
-        <Card title="League Table" subtitle="Standings are based on simulated completed games.">
-          <Text style={styles.meta}>League: Liga Endesa</Text>
-          <Text style={styles.meta}>Season: {careerSave.state.season}</Text>
-          <Text style={styles.meta}>Week: {careerSave.state.week}</Text>
-        </Card>
+    <AppShell
+      statusMessage={statusMessage}
+      bottomNavItems={bottomNavItems}
+      currentBottomNavKey="league"
+      onBottomNavPress={(key) => {
+        if (key === 'dashboard') onOpenDashboard();
+        if (key === 'team') onOpenTeam();
+        if (key === 'week') onOpenWeek();
+        if (key === 'recruiting') onOpenRecruiting();
+      }}
+    >
+      <View style={styles.topBar}>
+        <Pressable onPress={onBackToDashboard} style={styles.backBtn} accessibilityRole="button">
+          <BackArrow />
+        </Pressable>
+        <View style={styles.topBarCenter}>
+          <Text style={styles.topBarEyebrow}>Spanish Pro · Standings</Text>
+          <Text style={styles.topBarTitle}>League</Text>
+        </View>
+      </View>
 
-        <Card title="Primary League Table" subtitle="Selected team is highlighted.">
-          <View style={styles.headerRow}>
-            <Text style={styles.headerRank}>#</Text>
-            <Text style={styles.headerTeam}>Team</Text>
-            <Text style={styles.headerCell}>W</Text>
-            <Text style={styles.headerCell}>L</Text>
-            <Text style={styles.headerCell}>GP</Text>
-            <Text style={styles.headerWide}>PCT</Text>
-            <Text style={styles.headerWide}>DIFF</Text>
-            <Text style={styles.headerWide}>PF</Text>
-            <Text style={styles.headerWide}>PA</Text>
-          </View>
+      <View style={styles.actionRow}>
+        <Pressable onPress={onOpenLatestRoundup} style={({ pressed }) => [styles.actionTile, pressed ? styles.pressed : null]} accessibilityRole="button">
+          <Text style={styles.actionLabel}>Last Week</Text>
+          <Text style={styles.actionValue}>Roundup →</Text>
+        </Pressable>
+        <Pressable onPress={onOpenGameHistory} style={({ pressed }) => [styles.actionTile, pressed ? styles.pressed : null]} accessibilityRole="button">
+          <Text style={styles.actionLabel}>History</Text>
+          <Text style={styles.actionValue}>Game History →</Text>
+        </Pressable>
+      </View>
 
-          <View style={styles.tableList}>
-            {primaryTable.map((row) => (
-              <LeagueTableRow key={row.teamId} row={row} />
-            ))}
-          </View>
-        </Card>
+      <View style={styles.tableCard}>
+        <View style={styles.headerRow}>
+          <Text style={[styles.headerText, { width: 24 }]}>#</Text>
+          <Text style={[styles.headerText, { flex: 1 }]}>Team</Text>
+          <Text style={[styles.headerText, styles.statCell]}>W</Text>
+          <Text style={[styles.headerText, styles.statCell]}>L</Text>
+          <Text style={[styles.headerText, styles.wideCell]}>PD</Text>
+        </View>
 
-        <Card title="Actions">
-          {latestRoundupTarget ? (
-            <Button label="Latest Roundup" onPress={onOpenLatestRoundup} variant="secondary" />
-          ) : null}
-          <Button label="Back To Dashboard" onPress={onBackToDashboard} />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
-
-        {statusMessage ? (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>{statusMessage}</Text>
-          </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+        {table.map((row, index) => {
+          const isMe = row.teamId === selectedTeam?.id;
+          const teamCode = row.teamName.slice(0, 3).toUpperCase();
+          const pd = row.pointDifferential;
+          return (
+            <View key={row.teamId} style={[styles.tableRow, isMe ? styles.tableRowActive : null, index < table.length - 1 ? styles.rowBorder : null]}>
+              <Text style={[styles.rankText, isMe ? styles.rankTextActive : null]}>{row.rank}</Text>
+              <View style={styles.teamWrap}>
+                <Monogram label={teamCode} color={isMe ? C.accent : C.bg3} />
+                <Text style={[styles.teamName, isMe ? styles.teamNameActive : null]} numberOfLines={1}>
+                  {row.teamName}
+                </Text>
+              </View>
+              <Text style={styles.statValue}>{row.wins}</Text>
+              <Text style={styles.statValue}>{row.losses}</Text>
+              <Text style={[styles.pdValue, { color: pd >= 0 ? C.success : C.danger }]}>
+                {pd > 0 ? `+${pd}` : pd}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg2,
+    borderRadius: 10,
+  },
+  topBarCenter: {
     flex: 1,
-    backgroundColor: '#07090F',
   },
-  shell: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    flexGrow: 1,
-    gap: 18,
+  topBarEyebrow: {
+    color: C.text2,
+    fontSize: 10,
+    fontWeight: '600',
+    fontFamily: FONT_MONO,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 2,
   },
-  meta: {
-    color: '#E5E7EB',
+  topBarTitle: {
+    color: C.text0,
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  actionTile: {
+    flex: 1,
+    backgroundColor: C.bg1,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  actionLabel: {
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: FONT_MONO,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  actionValue: {
+    color: C.text0,
     fontSize: 13,
-    lineHeight: 20,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  tableCard: {
+    backgroundColor: C.bg1,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-  },
-  headerRank: {
-    width: 20,
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  headerTeam: {
-    flex: 1,
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  headerCell: {
-    width: 24,
-    textAlign: 'center',
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  headerWide: {
-    width: 42,
-    textAlign: 'center',
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  tableList: {
     gap: 8,
-  },
-  notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
-    borderRadius: 18,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
   },
-  noticeText: {
-    color: '#F5A623',
-    fontSize: 13,
+  headerText: {
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: FONT_MONO,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  statCell: {
+    width: 28,
+    textAlign: 'right',
+  },
+  wideCell: {
+    width: 46,
+    textAlign: 'right',
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  tableRowActive: {
+    backgroundColor: C.accentSoft,
+  },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+  rankText: {
+    width: 24,
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: FONT_MONO,
+  },
+  rankTextActive: {
+    color: C.accent,
+  },
+  teamWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  monogram: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monogramText: {
+    color: C.text0,
+    fontSize: 9,
     fontWeight: '700',
-    lineHeight: 18,
+    fontFamily: FONT_MONO,
+  },
+  teamName: {
+    color: C.text0,
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+  },
+  teamNameActive: {
+    color: C.accent,
+    fontWeight: '700',
+  },
+  statValue: {
+    width: 28,
+    textAlign: 'right',
+    color: C.text0,
+    fontSize: 13,
+    fontFamily: FONT_MONO,
+  },
+  pdValue: {
+    width: 46,
+    textAlign: 'right',
+    fontSize: 12,
+    fontFamily: FONT_MONO,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

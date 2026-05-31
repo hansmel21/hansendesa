@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     minWidth: 110,
-    backgroundColor: '#141C2B',
+    backgroundColor: '#16161A',
     borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 10,
@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   value: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 16,
     fontWeight: '800',
   },

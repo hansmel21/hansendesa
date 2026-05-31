@@ -83,17 +83,17 @@ function sortBy<T>(items: T[], selector: (item: T) => number): T[] {
 
 export function getScoringLeader(careerSave: CareerSave): TeamLeaderEntry | null {
   const leader = sortBy(getPlayersWithGames(careerSave), (player) => player.averages.points)[0] || null;
-  return createLeaderEntry('points', 'PPG Leader', leader, `${leader?.averages.points.toFixed(1) || '0.0'} PPG`, 'Leading scorer from saved selected-team box scores.');
+  return createLeaderEntry('points', 'PPG Leader', leader, `${leader?.averages.points.toFixed(1) || '0.0'} PPG`, 'Leading scorer from saved team box scores.');
 }
 
 export function getReboundingLeader(careerSave: CareerSave): TeamLeaderEntry | null {
   const leader = sortBy(getPlayersWithGames(careerSave), (player) => player.averages.rebounds)[0] || null;
-  return createLeaderEntry('rebounds', 'RPG Leader', leader, `${leader?.averages.rebounds.toFixed(1) || '0.0'} RPG`, 'Top rebounder from saved selected-team games.');
+  return createLeaderEntry('rebounds', 'RPG Leader', leader, `${leader?.averages.rebounds.toFixed(1) || '0.0'} RPG`, 'Top rebounder from saved team games.');
 }
 
 export function getAssistLeader(careerSave: CareerSave): TeamLeaderEntry | null {
   const leader = sortBy(getPlayersWithGames(careerSave), (player) => player.averages.assists)[0] || null;
-  return createLeaderEntry('assists', 'APG Leader', leader, `${leader?.averages.assists.toFixed(1) || '0.0'} APG`, 'Primary playmaker from saved selected-team games.');
+  return createLeaderEntry('assists', 'APG Leader', leader, `${leader?.averages.assists.toFixed(1) || '0.0'} APG`, 'Primary playmaker from saved team games.');
 }
 
 export function getStealsLeader(careerSave: CareerSave): TeamLeaderEntry | null {
@@ -119,7 +119,7 @@ export function getShootingLeader(careerSave: CareerSave): TeamLeaderEntry | nul
     'FG% Leader',
     leader,
     leader?.averages.fgPercentage != null ? `${leader.averages.fgPercentage.toFixed(1)}%` : '—',
-    'Best field-goal percentage among qualified selected-team players.',
+    'Best field-goal percentage among qualified team players.',
   );
 }
 

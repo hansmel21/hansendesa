@@ -40,6 +40,20 @@ export interface SelectedTeamSeasonStatsSummary {
   assistLeader: SelectedTeamPlayerSeasonStatsRow | null;
 }
 
+export type TeamPlayerSeasonAverages = SelectedTeamPlayerSeasonAverages;
+export type TeamPlayerSeasonStatsRow = SelectedTeamPlayerSeasonStatsRow;
+
+export interface TeamSeasonStatsSummary {
+  teamId: string;
+  teamName: string;
+  season: number;
+  gamesWithBoxScores: number;
+  players: TeamPlayerSeasonStatsRow[];
+  scoringLeader: TeamPlayerSeasonStatsRow | null;
+  reboundLeader: TeamPlayerSeasonStatsRow | null;
+  assistLeader: TeamPlayerSeasonStatsRow | null;
+}
+
 function createEmptySeasonStats(): SeasonPlayerStats {
   return {
     games: 0,
@@ -60,8 +74,8 @@ function createEmptySeasonStats(): SeasonPlayerStats {
   };
 }
 
-function isSelectedTeamGame(game: SimpleScheduledGameResult, selectedTeamId: string): boolean {
-  return game.homeTeamId === selectedTeamId || game.awayTeamId === selectedTeamId;
+function isTeamGame(game: SimpleScheduledGameResult, teamId: string): boolean {
+  return game.homeTeamId === teamId || game.awayTeamId === teamId;
 }
 
 function roundAverage(value: number): number {
@@ -107,17 +121,17 @@ function buildPlayerAverages(totals: SeasonPlayerStats, gamesPlayed: number): Se
   };
 }
 
-function getSelectedTeamSeasonGames(careerSave: CareerSave, selectedTeamId: string): SimpleScheduledGameResult[] {
+function getTeamSeasonGames(careerSave: CareerSave, teamId: string): SimpleScheduledGameResult[] {
   return careerSave.state.completedGames.filter(
-    (game) => game.season === careerSave.state.season && isSelectedTeamGame(game, selectedTeamId),
+    (game) => game.season === careerSave.state.season && isTeamGame(game, teamId),
   );
 }
 
-function getSelectedTeamPlayerStatsForGame(
+function getTeamPlayerStatsForGame(
   game: SimpleScheduledGameResult,
-  selectedTeamId: string,
+  teamId: string,
 ): PlayerGameStats[] {
-  return (game.playerStats || []).filter((stat) => stat.teamId === selectedTeamId);
+  return (game.playerStats || []).filter((stat) => stat.teamId === teamId);
 }
 
 function buildFallbackPlayerFromStats(playerStats: PlayerGameStats): Pick<Player, 'id' | 'name' | 'age' | 'primaryPosition' | 'overallRating'> {
@@ -130,17 +144,17 @@ function buildFallbackPlayerFromStats(playerStats: PlayerGameStats): Pick<Player
   };
 }
 
-export function getSelectedTeamPlayerSeasonStats(careerSave: CareerSave): SelectedTeamPlayerSeasonStatsRow[] {
-  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
-  if (!selectedTeam) {
+export function getTeamPlayerSeasonStats(careerSave: CareerSave, teamId: string): TeamPlayerSeasonStatsRow[] {
+  const team = careerSave.state.teams.find((candidate) => candidate.id === teamId);
+  if (!team) {
     return [];
   }
 
   const totalsByPlayerId = new Map<string, SeasonPlayerStats>();
   const fallbackPlayersById = new Map<string, Pick<Player, 'id' | 'name' | 'age' | 'primaryPosition' | 'overallRating'>>();
 
-  getSelectedTeamSeasonGames(careerSave, selectedTeam.id).forEach((game) => {
-    getSelectedTeamPlayerStatsForGame(game, selectedTeam.id).forEach((statLine) => {
+  getTeamSeasonGames(careerSave, team.id).forEach((game) => {
+    getTeamPlayerStatsForGame(game, team.id).forEach((statLine) => {
       const current = totalsByPlayerId.get(statLine.playerId) || createEmptySeasonStats();
       current.games += 1;
       current.minutes += statLine.minutes;
@@ -164,7 +178,7 @@ export function getSelectedTeamPlayerSeasonStats(careerSave: CareerSave): Select
     });
   });
 
-  return [...selectedTeam.roster, ...[...fallbackPlayersById.values()].filter((fallback) => !selectedTeam.roster.some((player) => player.id === fallback.id))]
+  return [...team.roster, ...[...fallbackPlayersById.values()].filter((fallback) => !team.roster.some((player) => player.id === fallback.id))]
     .map((player) => {
       const totals = totalsByPlayerId.get(player.id) || createEmptySeasonStats();
       return {
@@ -193,25 +207,57 @@ export function getSelectedTeamPlayerSeasonStats(careerSave: CareerSave): Select
     });
 }
 
+export function getTeamSeasonStatsSummary(careerSave: CareerSave, teamId: string): TeamSeasonStatsSummary | null {
+  const team = careerSave.state.teams.find((candidate) => candidate.id === teamId);
+  if (!team) {
+    return null;
+  }
+
+  const players = getTeamPlayerSeasonStats(careerSave, team.id);
+  const playersWithStats = players.filter((player) => player.hasStats);
+
+  return {
+    teamId: team.id,
+    teamName: team.name,
+    season: careerSave.state.season,
+    gamesWithBoxScores: getTeamSeasonGames(careerSave, team.id)
+      .filter((game) => getTeamPlayerStatsForGame(game, team.id).length > 0)
+      .length,
+    players,
+    scoringLeader: playersWithStats[0] || null,
+    reboundLeader: [...playersWithStats].sort((left, right) => right.averages.rebounds - left.averages.rebounds || right.gamesPlayed - left.gamesPlayed)[0] || null,
+    assistLeader: [...playersWithStats].sort((left, right) => right.averages.assists - left.averages.assists || right.gamesPlayed - left.gamesPlayed)[0] || null,
+  };
+}
+
+export function getSelectedTeamPlayerSeasonStats(careerSave: CareerSave): SelectedTeamPlayerSeasonStatsRow[] {
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  if (!selectedTeam) {
+    return [];
+  }
+
+  return getTeamPlayerSeasonStats(careerSave, selectedTeam.id);
+}
+
 export function getSelectedTeamSeasonStatsSummary(careerSave: CareerSave): SelectedTeamSeasonStatsSummary | null {
   const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
   if (!selectedTeam) {
     return null;
   }
 
-  const players = getSelectedTeamPlayerSeasonStats(careerSave);
-  const playersWithStats = players.filter((player) => player.hasStats);
+  const summary = getTeamSeasonStatsSummary(careerSave, selectedTeam.id);
+  if (!summary) {
+    return null;
+  }
 
   return {
     selectedTeamId: selectedTeam.id,
     selectedTeamName: selectedTeam.name,
-    season: careerSave.state.season,
-    gamesWithBoxScores: getSelectedTeamSeasonGames(careerSave, selectedTeam.id)
-      .filter((game) => getSelectedTeamPlayerStatsForGame(game, selectedTeam.id).length > 0)
-      .length,
-    players,
-    scoringLeader: playersWithStats[0] || null,
-    reboundLeader: [...playersWithStats].sort((left, right) => right.averages.rebounds - left.averages.rebounds || right.gamesPlayed - left.gamesPlayed)[0] || null,
-    assistLeader: [...playersWithStats].sort((left, right) => right.averages.assists - left.averages.assists || right.gamesPlayed - left.gamesPlayed)[0] || null,
+    season: summary.season,
+    gamesWithBoxScores: summary.gamesWithBoxScores,
+    players: summary.players,
+    scoringLeader: summary.scoringLeader,
+    reboundLeader: summary.reboundLeader,
+    assistLeader: summary.assistLeader,
   };
 }

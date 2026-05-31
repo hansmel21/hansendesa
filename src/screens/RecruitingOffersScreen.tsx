@@ -1,20 +1,18 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Button from '../components/Button';
-import Card from '../components/Card';
-import RecruitingDecisionResponseActionCard from '../components/RecruitingDecisionResponseActionCard';
-import RecruitingDecisionResponseCard from '../components/RecruitingDecisionResponseCard';
-import RecruitingDecisionStageCard from '../components/RecruitingDecisionStageCard';
-import RecruitingDecisionTimeline from '../components/RecruitingDecisionTimeline';
-import RecruitingOfferCard from '../components/RecruitingOfferCard';
-import RecruitingOfferFollowUpCard from '../components/RecruitingOfferFollowUpCard';
-import RecruitingOfferResponseCard from '../components/RecruitingOfferResponseCard';
-import RecruitingOfferReviewTimeline from '../components/RecruitingOfferReviewTimeline';
-import { buildDecisionResponseViewModel, getDecisionResponseSummary, getOffersNeedingReassurance, getVeryCloseOffers } from '../engine/recruitingDecisionResponseEngine';
-import { buildDecisionStageViewModel, getOffersNearDecision, getStalledDecisionOffers } from '../engine/recruitingDecisionStageEngine';
+import AppShell from '../components/AppShell';
+import {
+  C,
+  GhostButton,
+  MetricTile,
+  Pill,
+  PrimaryButton,
+  ReferenceCard,
+  ReferenceTopBar,
+  SectionTitle,
+} from '../components/RecruitingReference';
 import { buildRecruitingOffersDashboard } from '../engine/recruitingOfferEngine';
-import { buildFollowUpViewModel } from '../engine/recruitingOfferFollowUpEngine';
 import type { CareerSave } from '../models/CareerSave';
 import type { RecruitingOfferFollowUpType } from '../models/Recruiting';
 
@@ -31,6 +29,15 @@ interface RecruitingOffersScreenProps {
   statusMessage?: string | null;
 }
 
+function getTone(label: string | null) {
+  if (!label) return 'muted' as const;
+  const lower = label.toLowerCase();
+  if (lower.includes('prepared') || lower.includes('positive') || lower.includes('very interested')) return 'accent' as const;
+  if (lower.includes('follow') || lower.includes('review') || lower.includes('considering')) return 'warn' as const;
+  if (lower.includes('cool') || lower.includes('negative') || lower.includes('rejected')) return 'danger' as const;
+  return 'muted' as const;
+}
+
 export default function RecruitingOffersScreen({
   careerSave,
   onBackToRecruiting,
@@ -44,226 +51,232 @@ export default function RecruitingOffersScreen({
   statusMessage,
 }: RecruitingOffersScreenProps) {
   const dashboard = useMemo(() => buildRecruitingOffersDashboard(careerSave), [careerSave]);
-  const nearDecisionOffers = useMemo(() => getOffersNearDecision(careerSave), [careerSave]);
-  const stalledDecisionOffers = useMemo(() => getStalledDecisionOffers(careerSave), [careerSave]);
-  const decisionResponseSummary = useMemo(() => getDecisionResponseSummary(careerSave), [careerSave]);
-  const veryCloseOffers = useMemo(() => getVeryCloseOffers(careerSave), [careerSave]);
-  const reassuranceOffers = useMemo(() => getOffersNeedingReassurance(careerSave), [careerSave]);
+
+  if (!dashboard) {
+    return (
+      <AppShell statusMessage={statusMessage}>
+        <ReferenceTopBar title="Offers" eyebrow="Pursuit · Decision" onBack={onBackToRecruiting} />
+        <ReferenceCard>
+          <Text style={styles.emptyText}>No selected team is available for recruiting offers.</Text>
+        </ReferenceCard>
+      </AppShell>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
-        {dashboard ? (
-          <>
-            <Card title="Recruiting Offers" subtitle={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}>
-              <Text style={styles.meta}>Offers are non-binding in this pass. No commitment, signing, or roster change can happen yet.</Text>
-            </Card>
+    <AppShell statusMessage={statusMessage}>
+      <ReferenceTopBar
+        title="Offers"
+        eyebrow={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}
+        onBack={onBackToRecruiting}
+      />
 
-            <Card title="Offer Summary" subtitle="Saved offer packages by current status.">
-              <Text style={styles.meta}>Draft Offers: {dashboard.summary.draftCount}</Text>
-              <Text style={styles.meta}>Prepared Offers: {dashboard.summary.preparedCount}</Text>
-              <Text style={styles.meta}>Sent Offers: {dashboard.summary.sentCount}</Text>
-              <Text style={styles.meta}>Under Review: {dashboard.summary.underReviewCount}</Text>
-              <Text style={styles.meta}>Needs Follow-Up: {dashboard.summary.needsFollowUpCount}</Text>
-              <Text style={styles.meta}>Withdrawn: {dashboard.summary.withdrawnCount}</Text>
-              <Text style={styles.meta}>Followed Up This Week: {dashboard.summary.followedUpThisWeekCount}</Text>
-              <Text style={styles.meta}>Positive Responses: {dashboard.summary.positiveResponsesCount}</Text>
-              <Text style={styles.meta}>Cooling Off: {dashboard.summary.coolingOffCount}</Text>
-              <Text style={styles.meta}>Offers Near Decision: {dashboard.summary.offersNearDecisionCount}</Text>
-              <Text style={styles.meta}>Stalled Decision Offers: {dashboard.summary.stalledDecisionOffersCount}</Text>
-              <Text style={styles.meta}>Leaning Positive: {dashboard.summary.leaningPositiveCount}</Text>
-              <Text style={styles.meta}>Leaning Negative: {dashboard.summary.leaningNegativeCount}</Text>
-              <Text style={styles.meta}>Decision Soon: {dashboard.summary.decisionSoonCount}</Text>
-              <Text style={styles.meta}>Very Close Offers: {dashboard.summary.veryCloseOffersCount}</Text>
-              <Text style={styles.meta}>Need Reassurance: {dashboard.summary.offersNeedingReassuranceCount}</Text>
-              <Text style={styles.meta}>Strong Positive Signals: {dashboard.summary.strongPositiveSignalsCount}</Text>
-              <Text style={styles.meta}>Losing Momentum: {dashboard.summary.losingMomentumCount}</Text>
-              {dashboard.summary.latestReviewNotes.length ? (
-                <View style={styles.noteList}>
-                  {dashboard.summary.latestReviewNotes.map((note) => (
-                    <Text key={note} style={styles.note}>• {note}</Text>
-                  ))}
-                </View>
-              ) : null}
-              {dashboard.summary.latestFollowUpNotes.length ? (
-                <View style={styles.noteList}>
-                  {dashboard.summary.latestFollowUpNotes.map((note) => (
-                    <Text key={note} style={styles.note}>• {note}</Text>
-                  ))}
-                </View>
-              ) : null}
-              {dashboard.summary.latestDecisionNotes.length ? (
-                <View style={styles.noteList}>
-                  {dashboard.summary.latestDecisionNotes.map((note) => (
-                    <Text key={note} style={styles.note}>• {note}</Text>
-                  ))}
-                </View>
-              ) : null}
-              {dashboard.summary.latestDecisionResponseNotes.length ? (
-                <View style={styles.noteList}>
-                  {dashboard.summary.latestDecisionResponseNotes.map((note) => (
-                    <Text key={note} style={styles.note}>• {note}</Text>
-                  ))}
-                </View>
-              ) : null}
-            </Card>
-
-            <Card title="Decision Stage Summary" subtitle="These offers are moving closer to a future decision without creating commitments yet.">
-              <Text style={styles.meta}>Near Decision: {nearDecisionOffers.length}</Text>
-              <Text style={styles.meta}>Stalled: {stalledDecisionOffers.length}</Text>
-              {nearDecisionOffers.length ? (
-                <View style={styles.noteList}>
-                  {nearDecisionOffers.slice(0, 3).map((offer) => (
-                    <Text key={offer.offerId} style={styles.note}>• {offer.decisionStage}: {offer.latestDecisionNote}</Text>
-                  ))}
-                </View>
-              ) : (
-                <Text style={styles.empty}>No offers are near a decision window yet.</Text>
-              )}
-            </Card>
-
-            <Card title="Decision Response Summary" subtitle="Pre-commitment responses and closing guidance only.">
-              <Text style={styles.meta}>Very Close: {decisionResponseSummary.veryCloseOffersCount}</Text>
-              <Text style={styles.meta}>Need Reassurance: {decisionResponseSummary.offersNeedingReassuranceCount}</Text>
-              <Text style={styles.meta}>Strong Positive Signals: {decisionResponseSummary.strongPositiveSignalsCount}</Text>
-              <Text style={styles.meta}>Losing Momentum: {decisionResponseSummary.losingMomentumCount}</Text>
-              {veryCloseOffers.length ? (
-                <View style={styles.noteList}>
-                  {veryCloseOffers.slice(0, 2).map((offer) => (
-                    <Text key={offer.offerId} style={styles.note}>• {offer.decisionResponse}: {offer.recommendedClosingAction}</Text>
-                  ))}
-                </View>
-              ) : null}
-              {reassuranceOffers.length ? (
-                <View style={styles.noteList}>
-                  {reassuranceOffers.slice(0, 2).map((offer) => (
-                    <Text key={offer.offerId} style={styles.note}>• {offer.decisionResponse}: {offer.decisionResponseReason}</Text>
-                  ))}
-                </View>
-              ) : null}
-            </Card>
-
-            <Card title="Saved Offers" subtitle="Edit drafts, review prepared packages, and track non-binding review status.">
-              {dashboard.offers.length ? (
-                <View style={styles.list}>
-                  {dashboard.offers.map((offer) => (
-                    <View key={offer.offerId} style={styles.offerStack}>
-                      <RecruitingOfferCard
-                        offer={offer}
-                        onOpenDraft={() => onOpenOfferDraft(offer.recruitId)}
-                        onOpenRecruitProfile={() => onOpenRecruitProfile(offer.recruitId)}
-                        onSendOffer={offer.canSend ? () => onSendOffer(offer.offerId) : undefined}
-                      />
-                      {(() => {
-                        const followUp = buildFollowUpViewModel(careerSave, offer.offerId);
-                        const offerEntity = careerSave.state.recruitingState?.offers?.[offer.offerId] || null;
-                        const decisionStage = buildDecisionStageViewModel(careerSave, offer.offerId);
-                        const decisionResponse = buildDecisionResponseViewModel(careerSave, offer.offerId);
-                        if (!followUp || !offerEntity) {
-                          return null;
-                        }
-                        return (
-                          <>
-                            {decisionStage ? <RecruitingDecisionStageCard decisionStage={decisionStage} /> : null}
-                            {decisionResponse ? (
-                              <>
-                                <RecruitingDecisionResponseCard response={decisionResponse} />
-                                <RecruitingDecisionResponseActionCard
-                                  response={decisionResponse}
-                                  history={(offerEntity.reviewState?.decisionResponseHistory || []).slice(0, 4)}
-                                />
-                              </>
-                            ) : null}
-                            <RecruitingOfferResponseCard followUp={followUp} />
-                            <RecruitingOfferFollowUpCard
-                              followUp={followUp}
-                              onFollowUp={(type) => onFollowUpOffer(offer.offerId, type)}
-                            />
-                            <RecruitingOfferReviewTimeline offer={offerEntity} />
-                            <RecruitingDecisionTimeline offer={offerEntity} />
-                          </>
-                        );
-                      })()}
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <Text style={styles.empty}>No saved offers yet. Build a draft from the offer queue first.</Text>
-              )}
-            </Card>
-          </>
-        ) : (
-          <Card title="Recruiting Offers">
-            <Text style={styles.empty}>No selected team is available for the recruiting offers view.</Text>
-          </Card>
-        )}
-
-        <Card title="Actions">
-          <Button label="Back To Recruiting" onPress={onBackToRecruiting} />
-          <Button label="Offer Queue" onPress={onOpenOfferQueue} variant="secondary" />
-          <Button label="Back To Dashboard" onPress={onBackToDashboard} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
-
-        {statusMessage ? (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>{statusMessage}</Text>
+      <ReferenceCard padded={false}>
+        <View style={styles.stageGrid}>
+          <View style={styles.stageBlock}>
+            <Text style={styles.stageValue}>{dashboard.summary.draftCount}</Text>
+            <Text style={styles.stageLabel}>Draft</Text>
           </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+          <View style={styles.stageBlock}>
+            <Text style={[styles.stageValue, styles.stageAccent]}>{dashboard.summary.preparedCount}</Text>
+            <Text style={styles.stageLabel}>Prepared</Text>
+          </View>
+          <View style={styles.stageBlock}>
+            <Text style={[styles.stageValue, styles.stageAccent]}>{dashboard.summary.underReviewCount}</Text>
+            <Text style={styles.stageLabel}>Review</Text>
+          </View>
+          <View style={styles.stageBlockNoBorder}>
+            <Text style={styles.stageValue}>{dashboard.summary.offersNearDecisionCount}</Text>
+            <Text style={styles.stageLabel}>Decision</Text>
+          </View>
+        </View>
+      </ReferenceCard>
+
+      <View style={styles.metricRow}>
+        <MetricTile value={dashboard.summary.needsFollowUpCount} label="Follow-Up" />
+        <MetricTile value={dashboard.summary.veryCloseOffersCount} label="Very Close" accent />
+        <MetricTile value={dashboard.summary.offersNeedingReassuranceCount} label="Reassure" />
+      </View>
+
+      <SectionTitle>Active Offers</SectionTitle>
+      <View style={styles.listStack}>
+        {dashboard.offers.length ? (
+          dashboard.offers.map((offer) => (
+            <ReferenceCard key={offer.offerId} onPress={() => onOpenRecruitProfile(offer.recruitId)}>
+              <View style={styles.cardHeader}>
+                <View style={styles.cardCopy}>
+                  <Text style={styles.playerName}>{offer.recruitName}</Text>
+                  <Text style={styles.playerMeta}>
+                    Stage · {offer.decisionStage || offer.status} · {offer.positionLabel}
+                  </Text>
+                </View>
+                <Pill label={offer.status} tone={getTone(offer.status)} />
+              </View>
+
+              <View style={styles.metaGrid}>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Package</Text>
+                  <Text style={styles.metaValue}>{offer.packageType}</Text>
+                </View>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Role</Text>
+                  <Text style={styles.metaValue}>{offer.rolePromise}</Text>
+                </View>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Close</Text>
+                  <Text style={styles.metaValue}>{offer.closeReadinessLabel || 'Building'}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.note}>{offer.latestNote}</Text>
+              {offer.recommendedClosingAction ? <Text style={styles.subNote}>Next: {offer.recommendedClosingAction}</Text> : null}
+
+              <View style={styles.actionRow}>
+                <View style={styles.actionColumn}>
+                  <GhostButton label="Adjust" onPress={() => onOpenOfferDraft(offer.recruitId)} />
+                </View>
+                <View style={styles.actionColumn}>
+                  <GhostButton label="Follow Up" onPress={() => onFollowUpOffer(offer.offerId, 'Check In')} />
+                </View>
+                {offer.canSend ? (
+                  <View style={styles.actionColumn}>
+                    <GhostButton label="Send" onPress={() => onSendOffer(offer.offerId)} />
+                  </View>
+                ) : null}
+              </View>
+            </ReferenceCard>
+          ))
+        ) : (
+          <ReferenceCard>
+            <Text style={styles.emptyText}>No saved offers yet.</Text>
+          </ReferenceCard>
+        )}
+      </View>
+
+      <View style={styles.actionStack}>
+        <PrimaryButton label="Open Offer Queue" sub="Draft new packages from queued targets" onPress={onOpenOfferQueue} />
+        <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
+        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+      </View>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  stageGrid: {
+    flexDirection: 'row',
+  },
+  stageBlock: {
     flex: 1,
-    backgroundColor: '#07090F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRightWidth: 1,
+    borderRightColor: C.line,
   },
-  shell: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    flexGrow: 1,
-    gap: 18,
+  stageBlockNoBorder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
   },
-  meta: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
+  stageValue: {
+    color: C.text0,
+    fontSize: 18,
+    fontWeight: '500',
+    fontFamily: 'monospace',
   },
-  noteList: {
-    gap: 8,
+  stageAccent: {
+    color: C.accent,
+  },
+  stageLabel: {
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
     marginTop: 4,
   },
-  note: {
-    color: '#D7E6FF',
-    fontSize: 13,
-    lineHeight: 20,
+  metricRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  list: {
+  listStack: {
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
-  offerStack: {
-    gap: 12,
+  cardCopy: {
+    flex: 1,
+    gap: 2,
   },
-  empty: {
-    color: 'rgba(255,255,255,0.62)',
-    fontSize: 13,
-    lineHeight: 20,
+  playerName: {
+    color: C.text0,
+    fontSize: 15,
+    fontWeight: '600',
   },
-  notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+  playerMeta: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
   },
-  noticeText: {
-    color: '#F5A623',
-    fontSize: 13,
+  metaGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  metaBox: {
+    flex: 1,
+    backgroundColor: C.bg3,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  metaLabel: {
+    color: C.text2,
+    fontSize: 9,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  metaValue: {
+    color: C.text0,
+    fontSize: 11,
     fontWeight: '700',
+  },
+  note: {
+    marginTop: 12,
+    color: C.text1,
+    fontSize: 12,
     lineHeight: 18,
+  },
+  subNote: {
+    marginTop: 6,
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  actionColumn: {
+    flex: 1,
+  },
+  actionStack: {
+    gap: 10,
+  },
+  emptyText: {
+    color: C.text1,
+    fontSize: 13,
+    lineHeight: 20,
   },
 });

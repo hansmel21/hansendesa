@@ -40,14 +40,14 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     backgroundColor: '#101722',
     paddingHorizontal: 14,
     paddingVertical: 14,
     gap: 10,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -65,20 +65,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#141B27',
+    backgroundColor: '#16161A',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   chipActive: {
-    backgroundColor: 'rgba(245,166,35,0.14)',
-    borderColor: 'rgba(245,166,35,0.28)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
+    borderColor: 'rgba(231,106,51,0.28)',
   },
   chipText: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 11,
     fontWeight: '700',
   },
   chipTextActive: {
-    color: '#F5A623',
+    color: '#E76A33',
   },
 });

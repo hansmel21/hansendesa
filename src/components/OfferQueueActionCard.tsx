@@ -39,12 +39,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   warning: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     lineHeight: 20,
   },
   note: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 13,
     lineHeight: 20,
   },

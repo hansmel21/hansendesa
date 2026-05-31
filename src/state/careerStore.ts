@@ -53,6 +53,7 @@ export function createInitialCareerState(input?: Partial<CareerStoreState>): Car
     acceptedCoachContract: input?.acceptedCoachContract ?? null,
     recruitingState: input?.recruitingState ?? {
       recruitPool: [],
+      discoveredRecruitIds: [],
       watchlistIds: [],
       boardPriorities: {},
       boardUpdates: [],
@@ -236,9 +237,52 @@ export function updateCareerSaveRecruitingState(
   };
 }
 
+export function updateCareerSaveRecruitingAgents(
+  careerSave: CareerSave,
+  recruitingAgents: RecruitingAgent[],
+): CareerSave {
+  const timestamp = new Date().toISOString();
+  return {
+    ...careerSave,
+    updatedAt: timestamp,
+    metadata: {
+      ...careerSave.metadata,
+      updatedAt: timestamp,
+      currentSeason: careerSave.state.season,
+      currentWeek: careerSave.state.week,
+    },
+    state: {
+      ...careerSave.state,
+      recruitingAgents,
+    },
+  };
+}
+
+export function updateCareerSaveScoutingMissions(
+  careerSave: CareerSave,
+  scoutingMissions: ScoutingMission[],
+): CareerSave {
+  const timestamp = new Date().toISOString();
+  return {
+    ...careerSave,
+    updatedAt: timestamp,
+    metadata: {
+      ...careerSave.metadata,
+      updatedAt: timestamp,
+      currentSeason: careerSave.state.season,
+      currentWeek: careerSave.state.week,
+    },
+    state: {
+      ...careerSave.state,
+      scoutingMissions,
+    },
+  };
+}
+
 export function toggleRecruitWatchlist(careerSave: CareerSave, recruitId: string): CareerSave {
   const currentState = careerSave.state.recruitingState ?? {
     recruitPool: [],
+    discoveredRecruitIds: [],
     watchlistIds: [],
     boardPriorities: {},
     boardUpdates: [],

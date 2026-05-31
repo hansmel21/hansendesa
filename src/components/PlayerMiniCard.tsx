@@ -63,13 +63,13 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: '#111925',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   cardSelected: {
-    borderColor: '#F5A623',
+    borderColor: '#E76A33',
     backgroundColor: 'rgba(245,166,35,0.10)',
   },
   cardPressed: {
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   name: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   overall: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 20,
     fontWeight: '900',
     lineHeight: 22,

@@ -1,11 +1,11 @@
 import type { CareerSave } from '../models/CareerSave';
 import type { SimpleScheduledGameResult } from '../models/Game';
-import { clampNumber } from '../utils/math';
-import { randomBetween } from '../utils/random';
 import { getSelectedTeamFromCareerSave, updateCareerSaveAfterGameSimulation } from '../state/careerStore';
+import { createSeededRandom } from '../utils/random';
 import { getActiveProjectedGamePlan } from './gamePlanEngine';
 import { getMatchupComparison } from './matchupPreviewEngine';
-import { generateSimpleGamePlayerBoxScores } from './playerBoxScoreEngine';
+import { simulatePossessionGame } from './possessionSimulationEngine';
+import { resolveCurrentSelectedTeamGameForWeek } from './scheduleEngine';
 import { getRotationReadiness } from './weeklySimulationEngine';
 
 export interface SimpleGameSimulationResult {
@@ -17,36 +17,6 @@ export interface SimpleGameSimulationResult {
   nextCareerSave?: CareerSave;
 }
 
-function getReadinessBonus(label: string): number {
-  if (label === 'Ready') return 2.2;
-  if (label === 'Auto-estimated') return 0.8;
-  if (label === 'Needs review') return -0.9;
-  return -2.2;
-}
-
-function getPlanBonus(planLabel: string | null, comparisonLabel: string, matchupDifficulty: string): number {
-  if (!planLabel) {
-    return 0;
-  }
-  if (planLabel === comparisonLabel) {
-    return 1.9;
-  }
-  if (planLabel === 'Balanced') {
-    return matchupDifficulty === 'Balanced' ? 1.2 : 0.5;
-  }
-  return 0.6;
-}
-
-function getPacePlanModifier(planPace: string | null, selectedPace: number, opponentPace: number): number {
-  if (planPace === 'Fast pace') {
-    return selectedPace >= opponentPace ? 1.5 : 0.4;
-  }
-  if (planPace === 'Slow half-court pace') {
-    return selectedPace <= opponentPace ? 1.2 : -0.3;
-  }
-  return 0.6;
-}
-
 function buildSummaryText(
   selectedTeamName: string,
   opponentTeamName: string,
@@ -54,10 +24,65 @@ function buildSummaryText(
   selectedScore: number,
   opponentScore: number,
 ): string {
-  if (selectedTeamWon) {
-    return `${selectedTeamName} defeated ${opponentTeamName} ${selectedScore}-${opponentScore} in the native quick simulation.`;
+  return selectedTeamWon
+    ? `${selectedTeamName} defeated ${opponentTeamName} ${selectedScore}-${opponentScore}.`
+    : `${selectedTeamName} fell to ${opponentTeamName} ${selectedScore}-${opponentScore}.`;
+}
+
+function buildKeyFactors(
+  selectedTeamId: string,
+  opponentTeamId: string,
+  gameResult: Pick<SimpleScheduledGameResult, 'teamStats' | 'selectedGamePlanUsed'>,
+) {
+  const selected = gameResult.teamStats[selectedTeamId];
+  const opponent = gameResult.teamStats[opponentTeamId];
+  if (!selected || !opponent) {
+    return ['The game result saved successfully, but detailed factor extraction was limited.'];
   }
-  return `${selectedTeamName} fell to ${opponentTeamName} ${selectedScore}-${opponentScore} in the native quick simulation.`;
+
+  const factors: string[] = [];
+  const reboundMargin = selected.rebounds - opponent.rebounds;
+  const turnoverMargin = opponent.turnovers - selected.turnovers;
+  const threeAttemptGap = selected.threePa - opponent.threePa;
+
+  factors.push(
+    reboundMargin >= 4
+      ? `The selected team controlled the glass by ${reboundMargin}.`
+      : reboundMargin <= -4
+        ? `The opponent won the rebounding battle by ${Math.abs(reboundMargin)}.`
+        : 'The rebounding battle stayed close for most of the night.',
+  );
+
+  factors.push(
+    turnoverMargin >= 3
+      ? `Ball security tilted the game with a ${turnoverMargin} turnover edge.`
+      : turnoverMargin <= -3
+        ? `Extra turnovers hurt the selected team's half-court rhythm.`
+        : 'Turnovers stayed mostly balanced.',
+  );
+
+  if (gameResult.selectedGamePlanUsed) {
+    const planText = `${gameResult.selectedGamePlanUsed.offensiveFocus} ${gameResult.selectedGamePlanUsed.recommendedPace} ${gameResult.selectedGamePlanUsed.rotationEmphasis}`.toLowerCase();
+    if ((planText.includes('three') || planText.includes('space')) && threeAttemptGap >= 4) {
+      factors.push(`The saved game plan pushed the perimeter volume up with ${selected.threePa} three-point attempts.`);
+    } else if ((planText.includes('inside') || planText.includes('paint')) && selected.fta >= opponent.fta + 4) {
+      factors.push(`The inside-focused plan generated pressure at the line with ${selected.fta} free-throw attempts.`);
+    } else if (planText.includes('pick') && selected.assists >= opponent.assists + 3) {
+      factors.push(`Pick-and-roll emphasis translated into an assist edge of ${selected.assists}-${opponent.assists}.`);
+    } else if ((planText.includes('crash glass') || planText.includes('rebound')) && reboundMargin >= 3) {
+      factors.push(`Crash Glass showed up with a ${reboundMargin > 0 ? `+${reboundMargin}` : reboundMargin} rebounding edge.`);
+    }
+  }
+
+  factors.push(
+    selected.fga > opponent.fga + 4
+      ? 'Second chances and extra possessions created more shot volume.'
+      : selected.fgm >= opponent.fgm
+        ? 'Shot-making efficiency held up well enough to finish the game.'
+        : 'The opponent converted a few more of the key scoring chances.',
+  );
+
+  return factors.slice(0, 4);
 }
 
 export function simulateSimpleScheduledGame(careerSave: CareerSave | null): SimpleGameSimulationResult {
@@ -80,12 +105,13 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
     };
   }
 
-  const upcomingGame = careerSave.state.weeklyContext?.upcomingGame;
+  const gameResolution = resolveCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week);
+  const upcomingGame = gameResolution.game;
   if (!upcomingGame) {
     return {
       ok: false,
       blockedReason: 'missingUpcomingGame',
-      message: 'No upcoming game is available for the current week.',
+      message: gameResolution.errorMessage || 'No upcoming game is available for the current week.',
       warnings: [],
     };
   }
@@ -131,112 +157,20 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
 
   const selectedGamePlan = getActiveProjectedGamePlan(careerSave);
   const selectedHasManualGamePlan = Boolean(careerSave.state.weeklyContext?.selectedGamePlan);
+  const simulationSeed = `${careerSave.id}:${careerSave.state.season}:${careerSave.state.week}:${upcomingGame.gameId}:selected`;
+  const simulation = simulatePossessionGame({
+    homeTeam: careerSave.state.teams.find((team) => team.id === upcomingGame.homeTeamId) || selectedTeam,
+    awayTeam: careerSave.state.teams.find((team) => team.id === upcomingGame.awayTeamId) || opponentTeam,
+    selectedTeamId: selectedTeam.id,
+    selectedGamePlan: selectedGamePlan || null,
+    rng: createSeededRandom(simulationSeed),
+  });
 
-  const selectedStarterStrength = matchup.selectedTeam.starterStrength ?? matchup.selectedTeam.overallRating;
-  const opponentStarterStrength = matchup.opponentTeam.starterStrength ?? matchup.opponentTeam.overallRating;
-  const selectedBenchStrength = matchup.selectedTeam.benchStrength ?? matchup.selectedTeam.overallRating;
-  const opponentBenchStrength = matchup.opponentTeam.benchStrength ?? matchup.opponentTeam.overallRating;
-
-  const paceBase = ((matchup.selectedTeam.paceRating + matchup.opponentTeam.paceRating) / 2 - 72) * 0.45;
-  const lineupDiff = (selectedStarterStrength - opponentStarterStrength) * 0.16;
-  const benchDiff = (selectedBenchStrength - opponentBenchStrength) * 0.09;
-  const schemeDiff = (matchup.selectedTeam.schemeFit - matchup.opponentTeam.schemeFit) * 0.1;
-  const readinessDiff =
-    getReadinessBonus(matchup.selectedTeam.rotationReadinessLabel) - getReadinessBonus(matchup.opponentTeam.rotationReadinessLabel);
-  const homeCourt = upcomingGame.isHomeGame ? 2.6 : -2.6;
-  const planAdvantageBonus = getPlanBonus(
-    selectedGamePlan?.keyMatchupAdvantage || null,
-    matchup.keyAdvantage,
-    matchup.matchupDifficulty,
-  );
-  const pacePlanBonus = getPacePlanModifier(
-    selectedGamePlan?.recommendedPace || null,
-    matchup.selectedTeam.paceRating,
-    matchup.opponentTeam.paceRating,
-  );
-  const confidenceBonus = selectedGamePlan?.confidenceLevel === 'High confidence'
-    ? 1.3
-    : selectedGamePlan?.confidenceLevel === 'Low confidence'
-      ? -0.9
-      : 0.3;
-  const riskPenalty = selectedGamePlan?.riskLevel === 'High'
-    ? -0.8
-    : selectedGamePlan?.riskLevel === 'Low'
-      ? 0.6
-      : 0;
-
-  const selectedExpectedScore = 76
-    + paceBase
-    + (matchup.selectedTeam.offenseRating - matchup.opponentTeam.defenseRating) * 0.52
-    + (matchup.selectedTeam.overallRating - matchup.opponentTeam.overallRating) * 0.16
-    + lineupDiff
-    + benchDiff
-    + schemeDiff
-    + readinessDiff
-    + homeCourt
-    + planAdvantageBonus
-    + pacePlanBonus
-    + confidenceBonus
-    + riskPenalty
-    + randomBetween(-6.5, 6.5);
-
-  const opponentExpectedScore = 76
-    + paceBase
-    + (matchup.opponentTeam.offenseRating - matchup.selectedTeam.defenseRating) * 0.52
-    + (matchup.opponentTeam.overallRating - matchup.selectedTeam.overallRating) * 0.16
-    - lineupDiff
-    - benchDiff
-    - schemeDiff
-    - readinessDiff
-    - homeCourt
-    + randomBetween(-6.5, 6.5);
-
-  let selectedScore = clampNumber(Math.round(selectedExpectedScore), 60, 102);
-  let opponentScore = clampNumber(Math.round(opponentExpectedScore), 60, 102);
-
-  if (selectedScore === opponentScore) {
-    if (selectedExpectedScore >= opponentExpectedScore) {
-      selectedScore += 2;
-    } else {
-      opponentScore += 2;
-    }
-  }
-
+  const selectedScore = upcomingGame.isHomeGame ? simulation.homeScore : simulation.awayScore;
+  const opponentScore = upcomingGame.isHomeGame ? simulation.awayScore : simulation.homeScore;
   const selectedTeamWon = selectedScore > opponentScore;
-  const homeScore = upcomingGame.isHomeGame ? selectedScore : opponentScore;
-  const awayScore = upcomingGame.isHomeGame ? opponentScore : selectedScore;
   const winnerTeamId = selectedTeamWon ? selectedTeam.id : opponentTeam.id;
   const loserTeamId = selectedTeamWon ? opponentTeam.id : selectedTeam.id;
-
-  const keyFactors = [
-    matchup.keyAdvantage === 'Balanced'
-      ? 'The matchup stayed close to neutral across the core rating comparison.'
-      : `${matchup.keyAdvantage} shaped the final margin.`,
-    selectedGamePlan
-      ? `Game plan emphasis: ${selectedGamePlan.offensiveFocus} / ${selectedGamePlan.defensiveFocus}.`
-      : 'No explicit game plan was saved, so the projected default approach was used.',
-    upcomingGame.isHomeGame
-      ? 'Home court gave the selected team a modest scoring push.'
-      : 'The selected team had to absorb a road-game penalty.',
-    rotationReadiness.warnings.length
-      ? 'Rotation warnings reduced lineup stability in the quick simulation.'
-      : 'Saved rotation stability helped the team stay organized.',
-  ];
-
-  const selectedTeamPlayerStats = generateSimpleGamePlayerBoxScores({
-    team: selectedTeam,
-    opponent: opponentTeam,
-    finalScore: selectedScore,
-    selectedGamePlan,
-    useSavedRotation: true,
-  });
-  const opponentPlayerStats = generateSimpleGamePlayerBoxScores({
-    team: opponentTeam,
-    opponent: selectedTeam,
-    finalScore: opponentScore,
-    selectedGamePlan: null,
-    useSavedRotation: Boolean(opponentTeam.rotation),
-  });
 
   const gameResult: SimpleScheduledGameResult = {
     gameId: upcomingGame.gameId,
@@ -244,14 +178,19 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
     week: careerSave.state.week,
     homeTeamId: upcomingGame.homeTeamId,
     awayTeamId: upcomingGame.awayTeamId,
-    homeScore,
-    awayScore,
+    homeScore: simulation.homeScore,
+    awayScore: simulation.awayScore,
     winnerTeamId,
     loserTeamId,
     selectedTeamWon,
     summaryText: buildSummaryText(selectedTeam.name, opponentTeam.name, selectedTeamWon, selectedScore, opponentScore),
-    keyFactors,
-    playerStats: [...selectedTeamPlayerStats, ...opponentPlayerStats],
+    keyFactors: buildKeyFactors(selectedTeam.id, opponentTeam.id, {
+      teamStats: simulation.teamStats,
+      selectedGamePlanUsed: selectedGamePlan || null,
+    }),
+    playerStats: simulation.playerStats,
+    teamStats: simulation.teamStats,
+    playByPlay: simulation.playByPlay,
     selectedGamePlanUsed: selectedGamePlan || null,
     simulationType: 'selectedTeamSimple',
     createdAt: new Date().toISOString(),
@@ -264,12 +203,16 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
         ...upcomingGame,
         status: 'completed' as const,
         played: true,
-        homeScore,
-        awayScore,
+        homeScore: simulation.homeScore,
+        awayScore: simulation.awayScore,
         resultSummary: gameResult.summaryText,
       },
     }
     : null;
+
+  const matchupWarning = matchup.matchupDifficulty === 'Very Difficult'
+    ? ['This matchup projected as very difficult, so some volatility was expected.']
+    : [];
 
   return {
     ok: true,
@@ -277,8 +220,8 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
       ? 'Game simulated and saved to the active career.'
       : 'Game simulated and saved. No game plan was selected, so the projected default approach was used.',
     warnings: selectedHasManualGamePlan
-      ? rotationReadiness.warnings
-      : ['No game plan selected. The coach used the projected default approach.', ...rotationReadiness.warnings],
+      ? [...rotationReadiness.warnings, ...matchupWarning]
+      : ['No game plan selected. The coach used the projected default approach.', ...rotationReadiness.warnings, ...matchupWarning],
     gameResult,
     nextCareerSave: updateCareerSaveAfterGameSimulation(careerSave, gameResult, nextWeeklyContext),
   };

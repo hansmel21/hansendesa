@@ -1,11 +1,17 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Button from '../components/Button';
-import Card from '../components/Card';
-import OfferQueueActionCard from '../components/OfferQueueActionCard';
-import RecruitingOfferQueueCard from '../components/RecruitingOfferQueueCard';
-import RecruitingOfferQueueSummary from '../components/RecruitingOfferQueueSummary';
+import AppShell from '../components/AppShell';
+import {
+  C,
+  GhostButton,
+  MetricTile,
+  Pill,
+  PrimaryButton,
+  ReferenceCard,
+  ReferenceTopBar,
+  SectionTitle,
+} from '../components/RecruitingReference';
 import { buildOfferQueueDashboard } from '../engine/recruitingOfferQueueEngine';
 import type { CareerSave } from '../models/CareerSave';
 import type { RecruitBoardPriority } from '../models/Recruiting';
@@ -25,6 +31,17 @@ interface RecruitingOfferQueueScreenProps {
   statusMessage?: string | null;
 }
 
+const PRIORITY_OPTIONS: RecruitBoardPriority[] = ['High', 'Medium', 'Low'];
+
+function getTone(label: string | null) {
+  if (!label) return 'muted' as const;
+  const lower = label.toLowerCase();
+  if (lower.includes('ready')) return 'accent' as const;
+  if (lower.includes('risk')) return 'danger' as const;
+  if (lower.includes('work') || lower.includes('preparing') || lower.includes('almost')) return 'warn' as const;
+  return 'muted' as const;
+}
+
 export default function RecruitingOfferQueueScreen({
   careerSave,
   onBackToRecruiting,
@@ -41,110 +58,218 @@ export default function RecruitingOfferQueueScreen({
 }: RecruitingOfferQueueScreenProps) {
   const dashboard = useMemo(() => buildOfferQueueDashboard(careerSave), [careerSave]);
 
+  if (!dashboard) {
+    return (
+      <AppShell statusMessage={statusMessage}>
+        <ReferenceTopBar title="Offer Queue" eyebrow="Queue" onBack={onBackToRecruiting} />
+        <ReferenceCard>
+          <Text style={styles.emptyText}>No selected team is available for the offer queue.</Text>
+        </ReferenceCard>
+      </AppShell>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
-        {dashboard ? (
-          <>
-            <Card title="Offer Preparation Queue" subtitle={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}>
-              <Text style={styles.meta}>This queue stores planned near-term offer targets. Drafts and non-binding sent offers are now tracked here.</Text>
-            </Card>
+    <AppShell statusMessage={statusMessage}>
+      <ReferenceTopBar
+        title="Offer Queue"
+        eyebrow={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}
+        onBack={onBackToRecruiting}
+      />
 
-            <RecruitingOfferQueueSummary summary={dashboard.summary} />
+      <View style={styles.metricRow}>
+        <MetricTile value={dashboard.summary.totalQueued} label="Queued" />
+        <MetricTile value={dashboard.summary.readyForOfferCount} label="Ready" accent />
+        <MetricTile value={dashboard.summary.highRiskCount} label="High Risk" />
+      </View>
 
-            <OfferQueueActionCard
-              warnings={dashboard.recruits.flatMap((recruit) => recruit.warnings).slice(0, 4)}
-              onOpenRecruitingPursuit={onOpenRecruitingPursuit}
-            />
-
-            <Card title="Offer Actions" subtitle="Draft and track non-binding offers from the queue.">
-              <Text style={styles.meta}>Prepared or sent offers still cannot create commitments in this pass.</Text>
-              <Button label="View Recruiting Offers" onPress={onOpenRecruitingOffers} variant="secondary" />
-            </Card>
-
-            <Card title="Queued Recruits" subtitle="Adjust planned priority and review readiness warnings.">
-              {dashboard.recruits.length ? (
-                <View style={styles.list}>
-                  {dashboard.recruits.map((recruit) => (
-                    <RecruitingOfferQueueCard
-                      key={recruit.recruitId}
-                      recruit={recruit}
-                      onOpenProfile={() => onOpenRecruitProfile(recruit.recruitId)}
-                      onRemove={() => onRemoveRecruit(recruit.recruitId)}
-                      onChangePriority={(priority) => onUpdatePriority(recruit.recruitId, priority)}
-                      onOpenDraftOffer={() => onOpenOfferDraft(recruit.recruitId)}
-                    />
-                  ))}
+      <SectionTitle>Queued Recruits</SectionTitle>
+      <View style={styles.listStack}>
+        {dashboard.recruits.length ? (
+          dashboard.recruits.map((recruit) => (
+            <ReferenceCard key={recruit.recruitId} onPress={() => onOpenRecruitProfile(recruit.recruitId)}>
+              <View style={styles.cardHeader}>
+                <View style={styles.cardCopy}>
+                  <Text style={styles.playerName}>{recruit.name}</Text>
+                  <Text style={styles.playerMeta}>
+                    {recruit.positionLabel} · {recruit.archetypeLabel}
+                  </Text>
                 </View>
-              ) : (
-                <Text style={styles.empty}>
-                  No recruits are in your offer queue yet. Add active recruiting targets when they are almost ready or ready for an offer.
-                </Text>
-              )}
-            </Card>
-          </>
+                <Pill label={recruit.queueStatus} tone={getTone(recruit.queueStatus)} />
+              </View>
+
+              <View style={styles.metaGrid}>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Fit</Text>
+                  <Text style={styles.metaValue}>{recruit.fitLabel}</Text>
+                </View>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Readiness</Text>
+                  <Text style={styles.metaValue}>{recruit.offerReadinessLabel}</Text>
+                </View>
+                <View style={styles.metaBox}>
+                  <Text style={styles.metaLabel}>Offer</Text>
+                  <Text style={styles.metaValue}>{recruit.offerStatus || 'None'}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.note}>{recruit.suggestedNextStep}</Text>
+              {recruit.warnings.length ? <Text style={styles.warning}>{recruit.warnings[0]}</Text> : null}
+
+              <View style={styles.priorityRow}>
+                {PRIORITY_OPTIONS.map((priority) => {
+                  const active = recruit.plannedOfferPriority === priority;
+                  return (
+                    <Pressable
+                      key={priority}
+                      onPress={() => onUpdatePriority(recruit.recruitId, priority)}
+                      style={({ pressed }) => [styles.priorityButton, active ? styles.priorityButtonActive : null, pressed ? styles.pressed : null]}
+                    >
+                      <Text style={[styles.priorityButtonText, active ? styles.priorityButtonTextActive : null]}>
+                        {priority}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={styles.actionRow}>
+                <View style={styles.actionColumn}>
+                  <GhostButton label="Draft Offer" onPress={() => onOpenOfferDraft(recruit.recruitId)} disabled={!recruit.canCreateDraftOffer} />
+                </View>
+                <View style={styles.actionColumn}>
+                  <GhostButton label="Remove" onPress={() => onRemoveRecruit(recruit.recruitId)} />
+                </View>
+              </View>
+            </ReferenceCard>
+          ))
         ) : (
-          <Card title="Offer Preparation Queue">
-            <Text style={styles.empty}>No selected team is available for the offer queue.</Text>
-          </Card>
+          <ReferenceCard>
+            <Text style={styles.emptyText}>No recruits are in the offer queue yet.</Text>
+          </ReferenceCard>
         )}
+      </View>
 
-        <Card title="Actions">
-          <Button label="Back To Recruiting" onPress={onBackToRecruiting} />
-          <Button label="Recruiting Offers" onPress={onOpenRecruitingOffers} variant="secondary" />
-          <Button label="Recruiting Pursuit" onPress={onOpenRecruitingPursuit} variant="secondary" />
-          <Button label="Recruiting Board" onPress={onOpenRecruitingBoard} variant="secondary" />
-          <Button label="Back To Dashboard" onPress={onBackToDashboard} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
-
-        {statusMessage ? (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>{statusMessage}</Text>
-          </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+      <View style={styles.actionStack}>
+        <PrimaryButton label="Open Recruiting Offers" sub="Prepared, sent, and under review" onPress={onOpenRecruitingOffers} />
+        <GhostButton label="Active Pursuit" onPress={onOpenRecruitingPursuit} />
+        <GhostButton label="Recruiting Board" onPress={onOpenRecruitingBoard} />
+        <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
+        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+      </View>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#07090F',
+  pressed: {
+    opacity: 0.88,
   },
-  shell: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    flexGrow: 1,
-    gap: 18,
+  metricRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  meta: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
+  listStack: {
+    gap: 10,
   },
-  list: {
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
-  empty: {
-    color: 'rgba(255,255,255,0.62)',
+  cardCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  playerName: {
+    color: C.text0,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  playerMeta: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  metaBox: {
+    flex: 1,
+    backgroundColor: C.bg3,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  metaLabel: {
+    color: C.text2,
+    fontSize: 9,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  metaValue: {
+    color: C.text0,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  note: {
+    marginTop: 12,
+    color: C.text1,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  warning: {
+    marginTop: 6,
+    color: C.warn,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  priorityRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  priorityButton: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: 10,
+    backgroundColor: C.bg2,
+    borderWidth: 1,
+    borderColor: C.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  priorityButtonActive: {
+    backgroundColor: C.accent,
+    borderColor: C.accent,
+  },
+  priorityButtonText: {
+    color: C.text1,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  priorityButtonTextActive: {
+    color: C.bg0,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  actionColumn: {
+    flex: 1,
+  },
+  actionStack: {
+    gap: 10,
+  },
+  emptyText: {
+    color: C.text1,
     fontSize: 13,
     lineHeight: 20,
-  },
-  notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  noticeText: {
-    color: '#F5A623',
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
   },
 });

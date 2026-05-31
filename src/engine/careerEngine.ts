@@ -13,6 +13,7 @@ import { stableInt } from '../utils/random';
 import { generateRosterForTeamSeed } from './rosterGenerationEngine';
 import { autoSetBestRotation } from './rotationEngine';
 import { applyRatingsToTeam } from './teamRatingsEngine';
+import { buildWeeklyContextSnapshot } from './weeklySimulationEngine';
 
 function createPlaceholderSeasonStats() {
   return {
@@ -198,6 +199,7 @@ export function createCareerSaveFromAcceptedContract(
     acceptedCoachContract: acceptedOffer,
     recruitingState: {
       recruitPool: [],
+      discoveredRecruitIds: [],
       watchlistIds: [],
       boardPriorities: {},
       boardUpdates: [],
@@ -215,7 +217,7 @@ export function createCareerSaveFromAcceptedContract(
     },
   };
 
-  return {
+  const careerSave: CareerSave = {
     id: `career_${slotId}_${acceptedOffer.teamId}`,
     saveType: 'career',
     version: 1,
@@ -240,5 +242,13 @@ export function createCareerSaveFromAcceptedContract(
       controlledTeamId: acceptedOffer.teamId,
     },
     state: runtimeState,
+  };
+
+  return {
+    ...careerSave,
+    state: {
+      ...careerSave.state,
+      weeklyContext: buildWeeklyContextSnapshot(careerSave, week),
+    },
   };
 }

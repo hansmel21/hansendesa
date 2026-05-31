@@ -15,12 +15,34 @@ export function stableInt(seed: string, min: number, max: number): number {
   return Math.round(min + stableUnit(seed) * (max - min));
 }
 
-export function randomBetween(min: number, max: number): number {
-  return Math.random() * (max - min) + min;
+export interface RandomSource {
+  next: () => number;
 }
 
-export function pickRandom<T>(items: T[]): T | undefined {
-  return items.length ? items[Math.floor(Math.random() * items.length)] : undefined;
+export const defaultRandomSource: RandomSource = {
+  next: () => Math.random(),
+};
+
+export function createSeededRandom(seed: string): RandomSource {
+  let state = hashString(seed) || 1;
+
+  return {
+    next: () => {
+      state += 0x6d2b79f5;
+      let value = state;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    },
+  };
+}
+
+export function randomBetween(min: number, max: number, rng: RandomSource = defaultRandomSource): number {
+  return rng.next() * (max - min) + min;
+}
+
+export function pickRandom<T>(items: T[], rng: RandomSource = defaultRandomSource): T | undefined {
+  return items.length ? items[Math.floor(rng.next() * items.length)] : undefined;
 }
 
 export interface WeightedItem<T> {
@@ -28,12 +50,12 @@ export interface WeightedItem<T> {
   weight: number;
 }
 
-export function pickWeighted<T>(items: Array<WeightedItem<T>>): T | undefined {
+export function pickWeighted<T>(items: Array<WeightedItem<T>>, rng: RandomSource = defaultRandomSource): T | undefined {
   const total = items.reduce((sum, item) => sum + Math.max(0, item.weight), 0);
   if (!items.length || total <= 0) {
     return items[items.length - 1]?.value;
   }
-  let roll = Math.random() * total;
+  let roll = rng.next() * total;
   for (const item of items) {
     roll -= Math.max(0, item.weight);
     if (roll <= 0) {

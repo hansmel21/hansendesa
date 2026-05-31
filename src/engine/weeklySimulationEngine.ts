@@ -16,10 +16,11 @@ import {
   getLatestRecruitingBoardUpdates,
   getRecruitingBoardSummaryCounts,
 } from './recruitingReadinessEngine';
+import { applyWeeklyPlayerDiscovery, getDiscoveredRecruits } from './playerDiscoveryEngine';
 import {
   getCompletedGameResultForWeek,
   getCurrentSelectedTeamGameForWeek,
-  getUpcomingOpponentForWeek,
+  resolveCurrentSelectedTeamGameForWeek,
 } from './scheduleEngine';
 import { getSelectedTeamStanding } from './standingsEngine';
 import { advanceCareerSaveWeek } from '../state/careerStore';
@@ -106,7 +107,8 @@ export function buildWeeklyContextSnapshot(
   rotationReadinessOverride?: RotationReadinessSummary,
 ): WeeklyContextSnapshot {
   const rotationReadiness = rotationReadinessOverride || getRotationReadiness(careerSave);
-  const upcomingGame = getUpcomingOpponentForWeek(careerSave, week);
+  const gameResolution = resolveCurrentSelectedTeamGameForWeek(careerSave, week);
+  const upcomingGame = gameResolution.game;
 
   return {
     currentWeek: week,
@@ -119,7 +121,7 @@ export function buildWeeklyContextSnapshot(
           ? `${upcomingGame.opponentTeamName} is projected around rank #${upcomingGame.opponentProjectedStanding}.`
           : 'Projected standings context will improve once schedule and simulation are connected.',
       ]
-      : ['No upcoming opponent is available for this week yet.'],
+      : [gameResolution.errorMessage || 'No upcoming opponent is available for this week yet.'],
     rotationReadiness: rotationReadiness.status,
     boardConfidencePlaceholder: 'Board confidence is being tracked, but performance evaluation will activate after real match results are connected.',
   };
@@ -128,7 +130,11 @@ export function buildWeeklyContextSnapshot(
 export function getEffectiveWeeklyContext(careerSave: CareerSave): WeeklyContextSnapshot {
   const persistedContext = careerSave.state.weeklyContext;
   if (persistedContext && persistedContext.currentWeek === careerSave.state.week) {
-    return persistedContext;
+    return {
+      ...persistedContext,
+      upcomingGame: resolveCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week).game,
+      generatedAt: persistedContext.generatedAt || new Date().toISOString(),
+    };
   }
   return buildWeeklyContextSnapshot(careerSave, careerSave.state.week);
 }
@@ -207,6 +213,7 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
   const latestResolvedWeek = latestSummary?.week || (currentWeekResult ? careerSave.state.week : null);
   const cpuResults = latestResolvedWeek ? getCpuResultsForWeek(careerSave, latestResolvedWeek) : [];
   const recruitingCounts = getRecruitingBoardSummaryCounts(careerSave);
+  const discoveredPlayers = getDiscoveredRecruits(careerSave);
   const activeRecruitingSummary = getActiveRecruitingSummary(careerSave);
   const offerReviewSummary = getOfferReviewSummary(careerSave);
   const latestFollowUpNotes = getLatestOfferFollowUpNotes(careerSave, 3);
@@ -227,7 +234,7 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
         ]
         : latestSummary
           ? [`Latest summary: ${latestSummary.headline}`, latestSummary.summaryText]
-          : ['No official results yet. Match simulation is not connected.', 'Recent results will populate once weekly match simulation is connected.'],
+          : ['No official results yet for the selected team.', 'Recent results will populate after you complete the scheduled game.'],
     otherResults: cpuResults.length
       ? cpuResults.slice(0, 3).map((result) => `${result.summaryText}`)
       : ['Other league results will appear here once CPU weekly simulation runs for the completed week.'],
@@ -240,6 +247,7 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
     ],
     recruitingUpdates: recruitingCounts.watchlistedCount
       ? [
+        `Discovered players: ${discoveredPlayers.length}.`,
         `Watchlisted recruits: ${recruitingCounts.watchlistedCount}.`,
         `Ready to pursue: ${recruitingCounts.readyToPursueCount}.`,
         `Need more scouting: ${recruitingCounts.scoutMoreFirstCount}.`,
@@ -262,7 +270,9 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
         ...decisionResponseSummary.latestDecisionResponseNotes,
       ]
       : [
-        'No recruits are on the board yet. Add prospects to your recruiting board to start weekly updates.',
+        discoveredPlayers.length
+          ? `Scouting has surfaced ${discoveredPlayers.length} discovered player${discoveredPlayers.length === 1 ? '' : 's'}.`
+          : 'Hire a scout and start an assignment to build your discovered-player pool.',
       ],
     boardConfidence: [
       'Board confidence is being tracked, but performance evaluation will activate after real match results are connected.',
@@ -291,11 +301,12 @@ function buildAdvanceWeekEvents(
   rotationReadiness: RotationReadinessSummary,
   hasCompletedGame: boolean,
   completionSummary: WeeklyCompletionSummary,
+  scoutingMissionCount: number,
 ): string[] {
   return [
     'Rotation checked',
     'Board reviewed team direction',
-    'Scouting department waiting for assignments',
+    scoutingMissionCount ? `${scoutingMissionCount} scouting assignment${scoutingMissionCount === 1 ? '' : 's'} progressed.` : 'Scouting department waiting for assignments',
     hasCompletedGame ? 'Native quick game simulation completed and saved' : 'No official match simulation yet',
     completionSummary.cpuGamesSimulated
       ? `${completionSummary.cpuGamesSimulated} additional primary league CPU games were simulated`
@@ -312,8 +323,8 @@ function buildAdvanceWeekNotes(rotationReadiness: RotationReadinessSummary): str
     return [...rotationReadiness.warnings];
   }
   return [
-    'Full match simulation is not connected yet.',
-    'Selected team, roster, and saved rotation were preserved.',
+    'Selected team result, roster, and saved rotation were preserved.',
+    'Primary league CPU games were checked before the week advanced.',
   ];
 }
 
@@ -340,11 +351,11 @@ function buildWeeklySummarySnapshot(
     headline: `Week ${currentWeek} Summary`,
     summaryText: currentWeekResult
       ? currentWeekResult.summaryText
-      : 'Your team completed the week. Full match simulation is not connected yet, but your rotation and career state were preserved.',
+      : 'Your team completed the week and the native weekly state was preserved.',
     rotationStatus,
     events: currentWeekResult
-      ? [...currentWeekResult.keyFactors, ...buildAdvanceWeekEvents(rotationReadiness, true, completionSummary)]
-      : buildAdvanceWeekEvents(rotationReadiness, false, completionSummary),
+      ? [...currentWeekResult.keyFactors, ...buildAdvanceWeekEvents(rotationReadiness, true, completionSummary, careerSave.state.scoutingMissions.length)]
+      : buildAdvanceWeekEvents(rotationReadiness, false, completionSummary, careerSave.state.scoutingMissions.length),
     notes: currentWeekResult
       ? [
         currentWeekResult.selectedGamePlanUsed
@@ -428,7 +439,8 @@ export function advanceWeek(careerSave: CareerSave | null): AdvanceWeekResult {
     notableCpuResult: cpuSimulation.notableResult,
   };
 
-  const recruitingUpdatedCareerSave = applyWeeklyRecruitingBoardUpdates(cpuSimulation.nextCareerSave);
+  const discoveryUpdatedCareerSave = applyWeeklyPlayerDiscovery(cpuSimulation.nextCareerSave);
+  const recruitingUpdatedCareerSave = applyWeeklyRecruitingBoardUpdates(discoveryUpdatedCareerSave.nextCareerSave);
   const recruitingContactUpdatedCareerSave = applyWeeklyRecruitingContactUpdates(recruitingUpdatedCareerSave);
   const offerReviewedCareerSave = applyWeeklyOfferReviewUpdates(recruitingContactUpdatedCareerSave);
   const offerSoftResponseCareerSave = applyWeeklyOfferSoftResponseUpdates(offerReviewedCareerSave);
@@ -443,8 +455,8 @@ export function advanceWeek(careerSave: CareerSave | null): AdvanceWeekResult {
   return {
     ok: true,
     message: rotationReadiness.warnings.length
-      ? `Advanced to Week ${nextWeek}. Rotation warnings were preserved, and ${cpuSimulation.simulatedGames} primary league CPU games were finalized.`
-      : `Advanced to Week ${nextWeek}. ${cpuSimulation.simulatedGames} primary league CPU games were finalized.`,
+      ? `Advanced to Week ${nextWeek}. Rotation warnings were preserved, ${cpuSimulation.simulatedGames} primary league CPU games were finalized, and scouting progressed.`
+      : `Advanced to Week ${nextWeek}. ${cpuSimulation.simulatedGames} primary league CPU games were finalized and scouting progressed.`,
     warnings: rotationReadiness.warnings,
     nextCareerSave,
     weeklySummary,

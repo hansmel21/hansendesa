@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   compareCard: {
-    backgroundColor: '#141C2B',
+    backgroundColor: '#16161A',
     borderRadius: 16,
     padding: 12,
     gap: 8,
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   name: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   line: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

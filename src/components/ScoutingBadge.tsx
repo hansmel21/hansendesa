@@ -10,9 +10,9 @@ function getTone(label: string) {
     return { backgroundColor: 'rgba(34,197,94,0.14)', borderColor: 'rgba(34,197,94,0.28)', color: '#86EFAC' };
   }
   if (/Medium/.test(label)) {
-    return { backgroundColor: 'rgba(59,130,246,0.14)', borderColor: 'rgba(59,130,246,0.28)', color: '#93C5FD' };
+    return { backgroundColor: 'rgba(59,130,246,0.14)', borderColor: 'rgba(59,130,246,0.28)', color: '#E76A33' };
   }
-  return { backgroundColor: 'rgba(245,166,35,0.14)', borderColor: 'rgba(245,166,35,0.28)', color: '#F5A623' };
+  return { backgroundColor: 'rgba(231,106,51,0.14)', borderColor: 'rgba(231,106,51,0.28)', color: '#E76A33' };
 }
 
 export default function ScoutingBadge({ label }: ScoutingBadgeProps) {

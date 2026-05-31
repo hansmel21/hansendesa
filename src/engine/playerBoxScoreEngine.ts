@@ -1,248 +1,275 @@
 import type { Player } from '../models/Player';
+import type { PlayerGameStats, TeamGameStats } from '../models/Game';
 import type { ProjectedGamePlan } from '../models/Schedule';
 import type { Team } from '../models/Team';
-import type { PlayerGameStats } from '../models/Game';
-import { clampNumber, allocateIntegerShares } from '../utils/math';
-import { randomBetween } from '../utils/random';
-import { autoSetBestRotation, getActiveRotation, getPlayerOffensiveSchemeFit } from './rotationEngine';
-import { resolveTeamRatings } from './teamRatingsEngine';
+import { allocateIntegerShares, clampNumber } from '../utils/math';
+import { defaultRandomSource, pickWeighted, randomBetween, type RandomSource } from '../utils/random';
+import { autoSetBestRotation, getActiveRotation } from './rotationEngine';
 
-interface BoxScoreGenerationInput {
-  team: Team;
-  opponent: Team;
-  finalScore: number;
-  selectedGamePlan?: ProjectedGamePlan | null;
-  useSavedRotation: boolean;
+export interface SimulationPlayerForm {
+  label: 'hot' | 'cold' | 'benchSpark' | 'playmaker' | 'dominantBig' | 'defensiveImpact' | 'foulTrouble' | 'steady';
+  usageModifier: number;
+  shootingModifier: number;
+  passingModifier: number;
+  reboundModifier: number;
+  defenseModifier: number;
+  foulModifier: number;
+  minuteModifier: number;
 }
 
-interface RotationPlayerContext {
+export interface TeamSimulationPlayerContext {
   player: Player;
   playerId: string;
   teamId: string;
   playerName: string;
   position: PlayerGameStats['position'];
-  minutes: number;
-  overallRating: number;
-  offenseRating: number;
-  defenseRating: number;
-  primaryArchetype: string;
-  ratings: Team['roster'][number]['ratings'];
+  listedMinutes: number;
+  simulatedMinutes: number;
+  isStarter: boolean;
+  isBenchUnit: boolean;
+  role: string;
+  form: SimulationPlayerForm;
+  usageWeight: number;
+  threeWeight: number;
+  insideWeight: number;
+  assistWeight: number;
+  reboundWeight: number;
+  defensivePlayWeight: number;
 }
 
-function getRotationPlayers(input: BoxScoreGenerationInput): RotationPlayerContext[] {
-  const rotation = input.useSavedRotation && input.team.rotation
-    ? input.team.rotation
-    : autoSetBestRotation(input.team.id, input.team.roster, {
+interface BuildTeamSimulationContextInput {
+  team: Team;
+  selectedGamePlan?: ProjectedGamePlan | null;
+  useSavedRotation: boolean;
+  rng?: RandomSource;
+}
+
+const BENCH_FORM_OPTIONS: SimulationPlayerForm[] = [
+  { label: 'benchSpark', usageModifier: 0.28, shootingModifier: 0.1, passingModifier: 0.03, reboundModifier: 0.04, defenseModifier: 0.02, foulModifier: 0, minuteModifier: 0.2 },
+  { label: 'steady', usageModifier: 0, shootingModifier: 0, passingModifier: 0, reboundModifier: 0, defenseModifier: 0, foulModifier: 0, minuteModifier: 0 },
+];
+
+const GENERAL_FORM_OPTIONS: SimulationPlayerForm[] = [
+  { label: 'hot', usageModifier: 0.24, shootingModifier: 0.14, passingModifier: 0.02, reboundModifier: 0.02, defenseModifier: 0, foulModifier: 0, minuteModifier: 0.1 },
+  { label: 'cold', usageModifier: -0.14, shootingModifier: -0.13, passingModifier: -0.02, reboundModifier: 0, defenseModifier: 0, foulModifier: 0.04, minuteModifier: -0.05 },
+  { label: 'playmaker', usageModifier: 0.08, shootingModifier: -0.01, passingModifier: 0.18, reboundModifier: 0, defenseModifier: 0.01, foulModifier: 0, minuteModifier: 0.05 },
+  { label: 'dominantBig', usageModifier: 0.18, shootingModifier: 0.08, passingModifier: 0, reboundModifier: 0.2, defenseModifier: 0.06, foulModifier: 0.02, minuteModifier: 0.1 },
+  { label: 'defensiveImpact', usageModifier: -0.01, shootingModifier: 0, passingModifier: 0.01, reboundModifier: 0.08, defenseModifier: 0.16, foulModifier: 0.05, minuteModifier: 0.05 },
+  { label: 'foulTrouble', usageModifier: -0.08, shootingModifier: -0.03, passingModifier: 0, reboundModifier: -0.05, defenseModifier: -0.04, foulModifier: 0.24, minuteModifier: -0.22 },
+  { label: 'steady', usageModifier: 0, shootingModifier: 0, passingModifier: 0, reboundModifier: 0, defenseModifier: 0, foulModifier: 0, minuteModifier: 0 },
+];
+
+function getPlanText(plan: ProjectedGamePlan | null | undefined): string {
+  return `${plan?.offensiveFocus || ''} ${plan?.defensiveFocus || ''} ${plan?.recommendedPace || ''} ${plan?.rotationEmphasis || ''}`.toLowerCase();
+}
+
+function getRotationSlots(input: BuildTeamSimulationContextInput) {
+  return input.useSavedRotation && input.team.rotation
+    ? getActiveRotation(input.team.rotation)
+    : getActiveRotation(autoSetBestRotation(input.team.id, input.team.roster, {
       offensiveScheme: input.team.offensiveScheme,
       defensiveScheme: input.team.defensiveScheme,
-    });
-
-  return getActiveRotation(rotation)
-    .filter((slot) => slot.minutes > 0)
-    .map((slot) => {
-      const player = input.team.roster.find((entry) => entry.id === slot.playerId)!;
-      return {
-        player,
-        playerId: player.id,
-        teamId: input.team.id,
-        playerName: player.name,
-        position: player.primaryPosition,
-        minutes: slot.minutes,
-        overallRating: player.overallRating,
-        offenseRating: player.offenseRating,
-        defenseRating: player.defenseRating,
-        primaryArchetype: player.primaryArchetype,
-        ratings: player.ratings,
-      };
-    });
+    }));
 }
 
-function getThreePointPreference(player: RotationPlayerContext, selectedGamePlan?: ProjectedGamePlan | null): number {
-  let preference = player.ratings.threePointShooting / 100;
+function chooseForm(player: Player, isStarter: boolean, rng: RandomSource): SimulationPlayerForm {
+  if (!isStarter && randomBetween(0, 1, rng) < 0.2) {
+    return BENCH_FORM_OPTIONS[0];
+  }
+  const options = [...GENERAL_FORM_OPTIONS];
+  if ((player.primaryPosition === 'PF' || player.primaryPosition === 'C') && randomBetween(0, 1, rng) < 0.32) {
+    return GENERAL_FORM_OPTIONS[3];
+  }
+  if ((player.primaryPosition === 'PG' || player.primaryPosition === 'SG') && randomBetween(0, 1, rng) < 0.28) {
+    return GENERAL_FORM_OPTIONS[2];
+  }
+  return pickWeighted(options.map((form) => ({
+    value: form,
+    weight: form.label === 'steady' ? 4.4 : form.label === 'hot' || form.label === 'cold' ? 1.15 : 0.9,
+  })), rng) || GENERAL_FORM_OPTIONS[GENERAL_FORM_OPTIONS.length - 1];
+}
+
+function getThreePlanBonus(player: Player, planText: string): number {
+  let bonus = 0;
+  if (planText.includes('three') || planText.includes('space')) {
+    bonus += 10;
+  }
+  if (planText.includes('inside') || planText.includes('paint') || planText.includes('frontcourt')) {
+    bonus -= 8;
+  }
   if (/Sharpshooter|Stretch/.test(player.primaryArchetype)) {
-    preference += 0.12;
+    bonus += 8;
   }
-  if (selectedGamePlan?.offensiveFocus === 'Prioritize three-point shots') {
-    preference += 0.08;
-  }
-  if (selectedGamePlan?.offensiveFocus === 'Attack the paint' || selectedGamePlan?.offensiveFocus === 'Play through the frontcourt') {
-    preference -= 0.07;
-  }
-  return clampNumber(preference, 0.08, 0.62);
+  return bonus;
 }
 
-function getFreeThrowPreference(player: RotationPlayerContext, selectedGamePlan?: ProjectedGamePlan | null): number {
-  let preference = (
-    player.ratings.insideScoring * 0.35
-    + player.ratings.athleticism * 0.2
-    + player.ratings.ballHandling * 0.15
-    + player.ratings.freeThrow * 0.15
-  ) / 100;
-  if (selectedGamePlan?.offensiveFocus === 'Attack the paint') {
-    preference += 0.12;
+function getInsidePlanBonus(player: Player, planText: string): number {
+  let bonus = 0;
+  if (planText.includes('inside') || planText.includes('paint') || planText.includes('pick')) {
+    bonus += 10;
   }
-  return clampNumber(preference / 2, 0.04, 0.28);
+  if (planText.includes('three')) {
+    bonus -= 6;
+  }
+  if (player.primaryPosition === 'PF' || player.primaryPosition === 'C') {
+    bonus += 5;
+  }
+  return bonus;
 }
 
-function splitPointsIntoShooting(
-  points: number,
-  player: RotationPlayerContext,
-  selectedGamePlan?: ProjectedGamePlan | null,
-) {
-  const targetThreeRate = getThreePointPreference(player, selectedGamePlan);
-  const targetFtRate = getFreeThrowPreference(player, selectedGamePlan);
-  let best = { ftm: 0, threePm: 0, twoPm: 0, cost: Number.POSITIVE_INFINITY };
-
-  for (let ftm = 0; ftm <= Math.min(points, 12); ftm += 1) {
-    for (let threePm = 0; threePm <= Math.floor((points - ftm) / 3); threePm += 1) {
-      const remaining = points - ftm - (threePm * 3);
-      if (remaining < 0 || remaining % 2 !== 0) {
-        continue;
-      }
-      const twoPm = remaining / 2;
-      const fgm = twoPm + threePm;
-      const threeRate = fgm ? threePm / fgm : 0;
-      const ftRate = points ? ftm / points : 0;
-      const usageBias = Math.abs(fgm - Math.max(0, Math.round(points / 2.1)));
-      const cost = Math.abs(threeRate - targetThreeRate) * 4 + Math.abs(ftRate - targetFtRate) * 3 + usageBias * 0.12;
-      if (cost < best.cost) {
-        best = { ftm, threePm, twoPm, cost };
-      }
-    }
-  }
-
-  return best;
+function getRoleUsageMultiplier(role: string, isStarter: boolean, form: SimulationPlayerForm): number {
+  let multiplier = isStarter ? 1.08 : 0.92;
+  if (role === 'starPlayer') multiplier += 0.28;
+  if (role === 'sixthMan') multiplier += 0.12;
+  if (form.label === 'hot' || form.label === 'benchSpark' || form.label === 'dominantBig') multiplier += 0.08;
+  if (form.label === 'cold' || form.label === 'foulTrouble') multiplier -= 0.1;
+  return Math.max(0.68, multiplier);
 }
 
-function buildPlayerStatLine(
-  player: RotationPlayerContext,
-  points: number,
-  selectedGamePlan: ProjectedGamePlan | null | undefined,
-  opponentDefenseRating: number,
-): PlayerGameStats {
-  const shootingSplit = splitPointsIntoShooting(points, player, selectedGamePlan);
-  const fgm = shootingSplit.twoPm + shootingSplit.threePm;
-  const twoPtEfficiency = clampNumber(
-    0.4 + ((player.ratings.insideScoring + player.offenseRating - opponentDefenseRating) / 260),
-    0.36,
-    0.7,
+function buildContextFromPlayer(
+  teamId: string,
+  player: Player,
+  listedMinutes: number,
+  simulatedMinutes: number,
+  isStarter: boolean,
+  role: string,
+  planText: string,
+  form: SimulationPlayerForm,
+): TeamSimulationPlayerContext {
+  const usageBase = (
+    player.offenseRating * 0.55
+    + player.overallRating * 0.3
+    + player.ratings.offensiveIQ * 0.14
+    + player.ratings.ballHandling * 0.12
   );
-  const threePtEfficiency = clampNumber(
-    0.24 + ((player.ratings.threePointShooting - opponentDefenseRating) / 180),
-    0.2,
-    0.52,
+  const threeWeight = player.ratings.threePointShooting + getThreePlanBonus(player, planText) + form.shootingModifier * 60;
+  const insideWeight = player.ratings.insideScoring + getInsidePlanBonus(player, planText) + form.shootingModifier * 50;
+  const assistWeight = player.ratings.passing + player.ratings.ballHandling * 0.5 + form.passingModifier * 70;
+  const reboundWeight = (
+    player.ratings.offensiveRebounding * 0.48
+    + player.ratings.defensiveRebounding * 0.52
+    + player.ratings.height * 0.2
+    + form.reboundModifier * 70
   );
-  const ftEfficiency = clampNumber(player.ratings.freeThrow / 100, 0.5, 0.93);
-  const twoPa = shootingSplit.twoPm ? Math.max(shootingSplit.twoPm, Math.round(shootingSplit.twoPm / twoPtEfficiency)) : 0;
-  const threePa = shootingSplit.threePm ? Math.max(shootingSplit.threePm, Math.round(shootingSplit.threePm / threePtEfficiency)) : 0;
-  const fta = shootingSplit.ftm ? Math.max(shootingSplit.ftm, Math.round(shootingSplit.ftm / ftEfficiency)) : 0;
+  const defensivePlayWeight = (
+    player.ratings.perimeterDefense * 0.24
+    + player.ratings.interiorDefense * 0.24
+    + player.ratings.stealing * 0.2
+    + player.ratings.blocking * 0.2
+    + form.defenseModifier * 75
+  );
 
   return {
-    playerId: player.playerId,
-    teamId: player.teamId,
-    playerName: player.playerName,
-    position: player.position,
-    minutes: player.minutes,
-    points,
+    player,
+    playerId: player.id,
+    teamId,
+    playerName: player.name,
+    position: player.primaryPosition,
+    listedMinutes,
+    simulatedMinutes,
+    isStarter,
+    isBenchUnit: !isStarter && simulatedMinutes > 0,
+    role,
+    form,
+    usageWeight: Math.max(1, simulatedMinutes * (usageBase + form.usageModifier * 72) * getRoleUsageMultiplier(role, isStarter, form)),
+    threeWeight: Math.max(1, threeWeight),
+    insideWeight: Math.max(1, insideWeight),
+    assistWeight: Math.max(1, assistWeight),
+    reboundWeight: Math.max(1, reboundWeight),
+    defensivePlayWeight: Math.max(1, defensivePlayWeight),
+  };
+}
+
+export function buildTeamSimulationContext(input: BuildTeamSimulationContextInput): TeamSimulationPlayerContext[] {
+  const planText = getPlanText(input.selectedGamePlan);
+  const rng = input.rng || defaultRandomSource;
+  const slots = getRotationSlots(input)
+    .filter((slot) => slot.minutes > 0)
+    .slice(0, 10);
+  const forms = slots.map((slot) => {
+    const player = input.team.roster.find((entry) => entry.id === slot.playerId);
+    return player ? chooseForm(player, slot.isStarter, rng) : GENERAL_FORM_OPTIONS[GENERAL_FORM_OPTIONS.length - 1];
+  });
+
+  const slotWeights = slots.map((slot, index) => {
+    const form = forms[index];
+    const raw = slot.minutes * (1 + ((form?.minuteModifier || 0) * 0.65));
+    return Math.max(0.2, raw);
+  });
+
+  const adjustedMinutes = allocateIntegerShares(200, slotWeights);
+  return slots
+    .map((slot, index) => {
+      const player = input.team.roster.find((entry) => entry.id === slot.playerId);
+      if (!player) {
+        return null;
+      }
+      return buildContextFromPlayer(
+        input.team.id,
+        player,
+        slot.minutes,
+        clampNumber(adjustedMinutes[index] || slot.minutes, 0, 40),
+        slot.isStarter,
+        slot.role,
+        planText,
+        forms[index],
+      );
+    })
+    .filter((entry): entry is TeamSimulationPlayerContext => Boolean(entry))
+    .sort((left, right) => right.simulatedMinutes - left.simulatedMinutes || right.usageWeight - left.usageWeight);
+}
+
+export function createInitialPlayerStatBook(players: TeamSimulationPlayerContext[]): Record<string, PlayerGameStats> {
+  return Object.fromEntries(players.map((player) => [
+    player.playerId,
+    {
+      playerId: player.playerId,
+      teamId: player.teamId,
+      playerName: player.playerName,
+      position: player.position,
+      minutes: player.simulatedMinutes,
+      points: 0,
+      rebounds: 0,
+      assists: 0,
+      steals: 0,
+      blocks: 0,
+      turnovers: 0,
+      fouls: 0,
+      fgm: 0,
+      fga: 0,
+      threePm: 0,
+      threePa: 0,
+      ftm: 0,
+      fta: 0,
+    },
+  ]));
+}
+
+export function createInitialTeamGameStats(teamId: string): TeamGameStats {
+  return {
+    teamId,
+    points: 0,
     rebounds: 0,
     assists: 0,
     steals: 0,
     blocks: 0,
     turnovers: 0,
     fouls: 0,
-    fgm,
-    fga: twoPa + threePa,
-    threePm: shootingSplit.threePm,
-    threePa,
-    ftm: shootingSplit.ftm,
-    fta,
+    fgm: 0,
+    fga: 0,
+    threePm: 0,
+    threePa: 0,
+    ftm: 0,
+    fta: 0,
   };
 }
 
-function allocateCategory(
-  playerStats: PlayerGameStats[],
-  total: number,
-  weights: number[],
-  key: keyof Pick<PlayerGameStats, 'rebounds' | 'assists' | 'steals' | 'blocks' | 'turnovers' | 'fouls'>,
-) {
-  const shares = allocateIntegerShares(total, weights);
-  shares.forEach((value, index) => {
-    playerStats[index][key] = value as never;
-  });
-}
-
-function buildTeamTotals(finalScore: number, team: Team, opponent: Team) {
-  const teamRatings = resolveTeamRatings(team);
-  const opponentRatings = resolveTeamRatings(opponent);
-  return {
-    rebounds: clampNumber(Math.round(28 + (teamRatings.teamPaceRating / 9) + randomBetween(-4, 5)), 24, 46),
-    assists: clampNumber(Math.round((finalScore * 0.23) + ((team.coach.ratings.offense - 70) / 8) + randomBetween(-2, 2)), 9, 28),
-    steals: clampNumber(Math.round(4 + ((teamRatings.teamDefenseRating - opponentRatings.teamOffenseRating) / 18) + randomBetween(-1, 2)), 2, 14),
-    blocks: clampNumber(Math.round(2 + ((teamRatings.teamDefenseRating - 65) / 18) + randomBetween(-1, 2)), 1, 10),
-    turnovers: clampNumber(Math.round(9 + ((teamRatings.teamPaceRating - 70) / 10) + randomBetween(-2, 3)), 6, 19),
-    fouls: clampNumber(Math.round(15 + randomBetween(-3, 4)), 10, 25),
-  };
-}
-
-export function generateSimpleGamePlayerBoxScores(input: BoxScoreGenerationInput): PlayerGameStats[] {
-  const players = getRotationPlayers(input);
-  const opponentRatings = resolveTeamRatings(input.opponent);
-
-  const scoringWeights = players.map((player) => (
-    player.minutes
-    * (
-      player.offenseRating * 0.5
-      + player.overallRating * 0.32
-      + player.ratings.offensiveIQ * 0.12
-      + getPlayerOffensiveSchemeFit(player.player, input.team.offensiveScheme) * 0.2
-    )
-  ));
-
-  const pointShares = allocateIntegerShares(input.finalScore, scoringWeights);
-  const basePlayerStats = players.map((player, index) => buildPlayerStatLine(
-    player,
-    pointShares[index] || 0,
-    input.selectedGamePlan,
-    opponentRatings.teamDefenseRating,
-  ));
-
-  const totals = buildTeamTotals(input.finalScore, input.team, input.opponent);
-  allocateCategory(
-    basePlayerStats,
-    totals.rebounds,
-    players.map((player) => player.minutes * (player.ratings.offensiveRebounding * 0.35 + player.ratings.defensiveRebounding * 0.45 + player.ratings.height * 0.2)),
-    'rebounds',
-  );
-  allocateCategory(
-    basePlayerStats,
-    totals.assists,
-    players.map((player) => player.minutes * (player.ratings.passing * 0.5 + player.ratings.ballHandling * 0.25 + (/PG|SG/.test(player.position) ? 18 : 0))),
-    'assists',
-  );
-  allocateCategory(
-    basePlayerStats,
-    totals.steals,
-    players.map((player) => player.minutes * (player.ratings.stealing * 0.55 + player.ratings.perimeterDefense * 0.25 + player.ratings.athleticism * 0.2)),
-    'steals',
-  );
-  allocateCategory(
-    basePlayerStats,
-    totals.blocks,
-    players.map((player) => player.minutes * (player.ratings.blocking * 0.55 + player.ratings.interiorDefense * 0.25 + (/PF|C/.test(player.position) ? 20 : 0))),
-    'blocks',
-  );
-  allocateCategory(
-    basePlayerStats,
-    totals.turnovers,
-    players.map((player) => player.minutes * (player.offenseRating * 0.45 + player.ratings.ballHandling * 0.1 + player.ratings.passing * 0.15)),
-    'turnovers',
-  );
-  allocateCategory(
-    basePlayerStats,
-    totals.fouls,
-    players.map((player) => player.minutes * (player.ratings.defensiveIQ * 0.2 + player.ratings.perimeterDefense * 0.25 + player.ratings.interiorDefense * 0.25)),
-    'fouls',
-  );
-
-  return basePlayerStats.sort((left, right) => right.minutes - left.minutes || right.points - left.points);
+export function finalizePlayerStats(
+  statBook: Record<string, PlayerGameStats>,
+  players: TeamSimulationPlayerContext[],
+): PlayerGameStats[] {
+  return players
+    .map((player) => statBook[player.playerId])
+    .filter((entry): entry is PlayerGameStats => Boolean(entry))
+    .sort((left, right) => right.minutes - left.minutes || right.points - left.points || right.rebounds - left.rebounds);
 }

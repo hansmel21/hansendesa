@@ -1,23 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Button from '../components/Button';
-import Card from '../components/Card';
-import RecruitBoardSummary from '../components/RecruitBoardSummary';
-import RecruitingBoardUpdateCard from '../components/RecruitingBoardUpdateCard';
-import RecruitComparisonCard from '../components/RecruitComparisonCard';
-import RecruitingBoardCard from '../components/RecruitingBoardCard';
-import { getActiveRecruitingSummary } from '../engine/recruitingContactEngine';
-import { buildOfferQueueSummary } from '../engine/recruitingOfferQueueEngine';
+import AppShell from '../components/AppShell';
+import {
+  Bar,
+  C,
+  ChoiceChips,
+  GhostButton,
+  MetricTile,
+  MicroLabel,
+  Pill,
+  PrimaryButton,
+  ReferenceCard,
+  ReferenceTopBar,
+  SectionTitle,
+} from '../components/RecruitingReference';
 import {
   buildRecruitComparison,
   buildRecruitingBoard,
   type RecruitBoardSortKey,
 } from '../engine/recruitingBoardEngine';
-import {
-  getLatestRecruitingBoardUpdates,
-  getRecruitingBoardSummaryCounts,
-} from '../engine/recruitingReadinessEngine';
 import type { CareerSave } from '../models/CareerSave';
 import type { RecruitBoardPriority } from '../models/Recruiting';
 
@@ -34,15 +36,36 @@ interface RecruitingBoardScreenProps {
   statusMessage?: string | null;
 }
 
-const SORTS: Array<{ key: RecruitBoardSortKey; label: string }> = [
+const SORT_OPTIONS: Array<{ key: RecruitBoardSortKey; label: string }> = [
   { key: 'priority', label: 'Priority' },
   { key: 'interest', label: 'Interest' },
   { key: 'fit', label: 'Team Fit' },
-  { key: 'estimatedOverall', label: 'Estimated Overall' },
-  { key: 'estimatedPotential', label: 'Estimated Potential' },
-  { key: 'confidence', label: 'Scouting Confidence' },
+  { key: 'estimatedOverall', label: 'OVR' },
+  { key: 'estimatedPotential', label: 'POT' },
+  { key: 'confidence', label: 'Confidence' },
   { key: 'position', label: 'Position' },
 ];
+
+const PRIORITY_OPTIONS: Array<{ label: string; value: RecruitBoardPriority }> = [
+  { label: 'A', value: 'High' },
+  { label: 'B', value: 'Medium' },
+  { label: 'C', value: 'Low' },
+];
+
+function mapPriorityChip(priority: RecruitBoardPriority) {
+  if (priority === 'High') return { label: 'A', tone: 'warn' as const };
+  if (priority === 'Medium') return { label: 'B', tone: 'accent' as const };
+  return { label: 'C', tone: 'muted' as const };
+}
+
+function mapStatusTone(status: string | null) {
+  if (!status) return 'muted' as const;
+  const lower = status.toLowerCase();
+  if (lower.includes('warm') || lower.includes('offer') || lower.includes('ready')) return 'accent' as const;
+  if (lower.includes('risk') || lower.includes('poor') || lower.includes('stalled')) return 'danger' as const;
+  if (lower.includes('follow')) return 'warn' as const;
+  return 'muted' as const;
+}
 
 export default function RecruitingBoardScreen({
   careerSave,
@@ -58,12 +81,9 @@ export default function RecruitingBoardScreen({
 }: RecruitingBoardScreenProps) {
   const [sortBy, setSortBy] = useState<RecruitBoardSortKey>('priority');
   const [comparisonIds, setComparisonIds] = useState<string[]>([]);
+
   const board = useMemo(() => buildRecruitingBoard(careerSave, sortBy), [careerSave, sortBy]);
   const comparison = useMemo(() => buildRecruitComparison(careerSave, comparisonIds), [careerSave, comparisonIds]);
-  const readinessCounts = useMemo(() => getRecruitingBoardSummaryCounts(careerSave), [careerSave]);
-  const activeRecruitingSummary = useMemo(() => getActiveRecruitingSummary(careerSave), [careerSave]);
-  const offerQueueSummary = useMemo(() => buildOfferQueueSummary(careerSave), [careerSave]);
-  const latestBoardUpdates = useMemo(() => getLatestRecruitingBoardUpdates(careerSave, 3), [careerSave]);
 
   function toggleCompare(recruitId: string) {
     setComparisonIds((current) => {
@@ -77,171 +97,316 @@ export default function RecruitingBoardScreen({
     });
   }
 
+  if (!board) {
+    return (
+      <AppShell statusMessage={statusMessage}>
+        <ReferenceTopBar title="Recruiting Board" eyebrow="Board" onBack={onBackToRecruiting} />
+        <ReferenceCard>
+          <Text style={styles.emptyText}>No selected team is available for the recruiting board.</Text>
+        </ReferenceCard>
+      </AppShell>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
-        {board ? (
-          <>
-            <Card title="Recruiting Board" subtitle={`${board.teamName} · Season ${board.season} · Week ${board.week}`}>
-              <Text style={styles.meta}>Recruiting Environment: {board.recruitingEnvironment}</Text>
-              <Text style={styles.meta}>Saved Watchlist Board: {board.recruits.length} recruits</Text>
-            </Card>
+    <AppShell statusMessage={statusMessage}>
+      <ReferenceTopBar
+        title="Recruiting Board"
+        eyebrow={`${board.recruits.length} watched · ${board.teamName}`}
+        onBack={onBackToRecruiting}
+      />
 
-            <RecruitBoardSummary summary={board.summary} />
+      <View style={styles.metricRow}>
+        <MetricTile value={board.summary.highPriorityCount} label="Priority A" accent />
+        <MetricTile value={board.summary.mediumPriorityCount} label="Priority B" />
+        <MetricTile value={board.summary.averageScoutingConfidence} label="Avg Conf." sub="%" />
+      </View>
 
-            <Card title="Board Readiness" subtitle="Who is ready, who still needs scouting, and where the current board risk sits.">
-              <Text style={styles.meta}>Watchlisted Recruits: {readinessCounts.watchlistedCount}</Text>
-              <Text style={styles.meta}>Ready To Pursue: {readinessCounts.readyToPursueCount}</Text>
-              <Text style={styles.meta}>Need More Scouting: {readinessCounts.scoutMoreFirstCount}</Text>
-              <Text style={styles.meta}>High Priority Targets: {readinessCounts.highPriorityTargetCount}</Text>
-              <Text style={styles.meta}>Low Interest Risks: {readinessCounts.lowInterestRiskCount}</Text>
-              <Text style={styles.meta}>Poor Team Fits: {readinessCounts.poorTeamFitCount}</Text>
-              <Text style={styles.meta}>Active Recruiting: {activeRecruitingSummary.activeRecruitCount}</Text>
-              <Text style={styles.meta}>Warm Leads: {activeRecruitingSummary.warmLeadsCount}</Text>
-              <Text style={styles.meta}>Need Follow-Up: {activeRecruitingSummary.needsFollowUpCount}</Text>
-              <Text style={styles.meta}>Offer Queue: {offerQueueSummary.totalQueued}</Text>
-              <Text style={styles.meta}>Ready For Offer: {offerQueueSummary.readyForOfferCount}</Text>
-            </Card>
+      <SectionTitle>Sort</SectionTitle>
+      <ChoiceChips
+        options={SORT_OPTIONS.map((entry) => entry.label)}
+        value={SORT_OPTIONS.find((entry) => entry.key === sortBy)?.label || 'Priority'}
+        onChange={(label) => {
+          const next = SORT_OPTIONS.find((entry) => entry.label === label);
+          if (next) setSortBy(next.key);
+        }}
+      />
 
-            <Card title="Board Sort" subtitle="Reorder your saved board without changing the recruit pool.">
-              <View style={styles.chipRow}>
-                {SORTS.map((entry) => (
+      {comparison.recruits.length ? (
+        <>
+          <SectionTitle>Compare</SectionTitle>
+          <ReferenceCard>
+            <View style={styles.compareGrid}>
+              {comparison.recruits.map((recruit) => (
+                <View key={recruit.recruitId} style={styles.compareColumn}>
+                  <Text style={styles.compareName}>{recruit.name}</Text>
+                  <Text style={styles.compareSub}>{recruit.positionLabel}</Text>
+                  <View style={styles.compareStats}>
+                    <MicroLabel label="OVR" value={recruit.estimatedOverallRange} />
+                    <MicroLabel label="POT" value={recruit.estimatedPotentialRange} />
+                    <MicroLabel label="Fit" value={recruit.fitLabel} />
+                  </View>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.compareNote}>{comparison.comparisonNote}</Text>
+          </ReferenceCard>
+        </>
+      ) : null}
+
+      <SectionTitle>Board</SectionTitle>
+      <View style={styles.listStack}>
+        {board.recruits.length ? (
+          board.recruits.map((recruit) => {
+            const priorityChip = mapPriorityChip(recruit.boardPriority);
+            const statusLabel = recruit.offerStatus || recruit.offerQueueStatus || recruit.contactStatus || recruit.readinessLabel;
+            return (
+              <ReferenceCard key={recruit.recruitId} onPress={() => onOpenRecruitProfile(recruit.recruitId)}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.prioritySquareWrap}>
+                    <View style={[styles.prioritySquare, priorityChip.tone === 'warn' ? styles.prioritySquareWarn : null]}>
+                      <Text style={[styles.prioritySquareText, priorityChip.tone === 'warn' ? styles.prioritySquareTextWarn : null]}>
+                        {priorityChip.label}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.cardCopy}>
+                    <Text style={styles.playerName}>{recruit.name}</Text>
+                    <Text style={styles.playerMeta}>
+                      {recruit.positionLabel} · {recruit.estimatedOverallRange} OVR · {recruit.teamNeedMatch}
+                    </Text>
+                  </View>
+                  <Pill label={statusLabel} tone={mapStatusTone(statusLabel)} />
+                </View>
+
+                <View style={styles.interestRow}>
+                  <Text style={styles.interestLabel}>Interest</Text>
+                  <View style={styles.interestBarWrap}>
+                    <Bar value={recruit.interestScore} color={recruit.interestScore >= 60 ? C.success : recruit.interestScore >= 40 ? C.warn : C.text3} />
+                  </View>
+                  <Text style={styles.interestValue}>{Math.round(recruit.interestScore)}%</Text>
+                </View>
+
+                <View style={styles.microGrid}>
+                  <MicroLabel label="Conf." value={recruit.confidenceLabel} />
+                  <MicroLabel label="Fit" value={recruit.fitLabel} />
+                  <MicroLabel label="Ready" value={recruit.offerReadinessLabel || recruit.readinessLabel} />
+                </View>
+
+                <View style={styles.priorityRow}>
+                  {PRIORITY_OPTIONS.map((option) => {
+                    const active = recruit.boardPriority === option.value;
+                    return (
+                      <Pressable
+                        key={option.value}
+                        onPress={() => onUpdatePriority(recruit.recruitId, option.value)}
+                        style={({ pressed }) => [styles.priorityButton, active ? styles.priorityButtonActive : null, pressed ? styles.pressed : null]}
+                      >
+                        <Text style={[styles.priorityButtonText, active ? styles.priorityButtonTextActive : null]}>{option.label}</Text>
+                      </Pressable>
+                    );
+                  })}
                   <Pressable
-                    key={entry.key}
-                    accessibilityRole="button"
-                    onPress={() => setSortBy(entry.key)}
-                    style={[styles.chip, sortBy === entry.key ? styles.chipActive : null]}
+                    onPress={() => toggleCompare(recruit.recruitId)}
+                    style={({ pressed }) => [
+                      styles.compareButton,
+                      comparisonIds.includes(recruit.recruitId) ? styles.compareButtonActive : null,
+                      pressed ? styles.pressed : null,
+                    ]}
                   >
-                    <Text style={[styles.chipText, sortBy === entry.key ? styles.chipTextActive : null]}>{entry.label}</Text>
+                    <Text style={[styles.compareButtonText, comparisonIds.includes(recruit.recruitId) ? styles.compareButtonTextActive : null]}>
+                      Compare
+                    </Text>
                   </Pressable>
-                ))}
-              </View>
-            </Card>
-
-            <RecruitComparisonCard comparison={comparison} />
-
-            <Card title="Latest Board Updates" subtitle="Saved weekly board updates are tied to the active career save.">
-              {latestBoardUpdates.length ? (
-                <View style={styles.list}>
-                  {latestBoardUpdates.map((update) => (
-                    <RecruitingBoardUpdateCard key={update.id} update={update} />
-                  ))}
                 </View>
-              ) : (
-                <Text style={styles.empty}>
-                  Advance the week with watchlisted recruits on your board to generate saved board updates here.
-                </Text>
-              )}
-            </Card>
-
-            <Card title="Watchlist Board" subtitle="All saved watchlisted recruits.">
-              {board.recruits.length ? (
-                <View style={styles.list}>
-                  {board.recruits.map((recruit) => (
-                    <RecruitingBoardCard
-                      key={recruit.recruitId}
-                      recruit={recruit}
-                      isSelectedForCompare={comparisonIds.includes(recruit.recruitId)}
-                      onOpenProfile={() => onOpenRecruitProfile(recruit.recruitId)}
-                      onToggleCompare={() => toggleCompare(recruit.recruitId)}
-                      onChangePriority={(priority) => onUpdatePriority(recruit.recruitId, priority)}
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Text style={styles.empty}>
-                  No recruits on your board yet. Add prospects from the recruiting pool to start building your board.
-                </Text>
-              )}
-            </Card>
-          </>
+              </ReferenceCard>
+            );
+          })
         ) : (
-          <Card title="Recruiting Board">
-            <Text style={styles.empty}>No selected team is available for the recruiting board.</Text>
-          </Card>
+          <ReferenceCard>
+            <Text style={styles.emptyText}>No recruits are on the board yet.</Text>
+          </ReferenceCard>
         )}
+      </View>
 
-        <Card title="Actions">
-          <Button label="Back To Recruiting" onPress={onBackToRecruiting} />
-          <Button label="Recruiting Pursuit" onPress={onOpenRecruitingPursuit} variant="secondary" />
-          <Button label="Offer Queue" onPress={onOpenOfferQueue} variant="secondary" />
-          <Button label="Recruiting Offers" onPress={onOpenRecruitingOffers} variant="secondary" />
-          <Button label="Back To Dashboard" onPress={onBackToDashboard} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
-
-        {statusMessage ? (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>{statusMessage}</Text>
-          </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+      <View style={styles.actionStack}>
+        <PrimaryButton label="Open Pursuit Dashboard" sub="Warm leads, follow-up, and queue" onPress={onOpenRecruitingPursuit} />
+        <GhostButton label="Offer Queue" onPress={onOpenOfferQueue} />
+        <GhostButton label="Offers · Decision" onPress={onOpenRecruitingOffers} />
+        <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
+        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+      </View>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#07090F',
+  pressed: {
+    opacity: 0.88,
   },
-  shell: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    flexGrow: 1,
-    gap: 18,
-  },
-  meta: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  chipRow: {
+  metricRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#141B27',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  chipActive: {
-    backgroundColor: 'rgba(245,166,35,0.14)',
-    borderColor: 'rgba(245,166,35,0.28)',
-  },
-  chipText: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  chipTextActive: {
-    color: '#F5A623',
-  },
-  list: {
+  compareGrid: {
+    flexDirection: 'row',
     gap: 12,
   },
-  empty: {
-    color: 'rgba(255,255,255,0.62)',
+  compareColumn: {
+    flex: 1,
+    gap: 6,
+  },
+  compareName: {
+    color: C.text0,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  compareSub: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  compareStats: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  compareNote: {
+    marginTop: 12,
+    color: C.text2,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  listStack: {
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  prioritySquareWrap: {
+    justifyContent: 'center',
+  },
+  prioritySquare: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg3,
+  },
+  prioritySquareWarn: {
+    backgroundColor: C.warnSoft,
+  },
+  prioritySquareText: {
+    color: C.text1,
+    fontSize: 13,
+    fontFamily: 'monospace',
+    fontWeight: '700',
+  },
+  prioritySquareTextWarn: {
+    color: C.warn,
+  },
+  cardCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  playerName: {
+    color: C.text0,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  playerMeta: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  interestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  interestLabel: {
+    minWidth: 56,
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+  },
+  interestBarWrap: {
+    flex: 1,
+  },
+  interestValue: {
+    minWidth: 36,
+    textAlign: 'right',
+    color: C.text1,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  microGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  priorityRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  priorityButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg2,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  priorityButtonActive: {
+    backgroundColor: C.accent,
+    borderColor: C.accent,
+  },
+  priorityButtonText: {
+    color: C.text1,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  priorityButtonTextActive: {
+    color: C.bg0,
+  },
+  compareButton: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg2,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  compareButtonActive: {
+    backgroundColor: C.accentSoft,
+    borderColor: 'rgba(231,106,51,0.28)',
+  },
+  compareButtonText: {
+    color: C.text1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  compareButtonTextActive: {
+    color: C.accent,
+  },
+  actionStack: {
+    gap: 10,
+  },
+  emptyText: {
+    color: C.text1,
     fontSize: 13,
     lineHeight: 20,
-  },
-  notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  noticeText: {
-    color: '#F5A623',
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
   },
 });

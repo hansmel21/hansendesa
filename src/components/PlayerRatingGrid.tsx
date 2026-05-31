@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -46,10 +46,10 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     width: '47%',
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 4,
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   metricValue: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 16,
     fontWeight: '800',
   },

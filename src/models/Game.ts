@@ -77,7 +77,9 @@ export interface SimpleScheduledGameResult {
   selectedTeamWon: boolean | null;
   summaryText: string;
   keyFactors: string[];
-  playerStats?: PlayerGameStats[];
+  playerStats: PlayerGameStats[];
+  teamStats: Record<string, TeamGameStats>;
+  playByPlay: PlayByPlayEvent[];
   selectedGamePlanUsed: ProjectedGamePlan | null;
   simulationType: 'selectedTeamSimple' | 'cpuSimple';
   createdAt: string;

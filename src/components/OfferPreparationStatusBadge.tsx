@@ -19,7 +19,7 @@ function getPalette(status: RecruitingOfferQueueStatus) {
     return {
       backgroundColor: 'rgba(59,130,246,0.14)',
       borderColor: 'rgba(59,130,246,0.28)',
-      color: '#93C5FD',
+      color: '#E76A33',
     };
   }
   if (status === 'High Risk') {
@@ -30,9 +30,9 @@ function getPalette(status: RecruitingOfferQueueStatus) {
     };
   }
   return {
-    backgroundColor: 'rgba(245,166,35,0.14)',
-    borderColor: 'rgba(245,166,35,0.28)',
-    color: '#F5A623',
+    backgroundColor: 'rgba(231,106,51,0.14)',
+    borderColor: 'rgba(231,106,51,0.28)',
+    color: '#E76A33',
   };
 }
 

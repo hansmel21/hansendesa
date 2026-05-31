@@ -39,10 +39,10 @@ export default function TeamStatsScreen({
           <Text style={styles.meta}>Season: {summary?.season || careerSave.state.season}</Text>
           <Text style={styles.meta}>Games With Box Scores: {summary?.gamesWithBoxScores || 0}</Text>
           <Text style={styles.meta}>Record: {record ? `${record.wins}-${record.losses}` : '0-0'}</Text>
-          <Text style={styles.meta}>Coverage: Derived from saved selected-team box scores only.</Text>
+          <Text style={styles.meta}>Coverage: Uses every saved box score for this team, including CPU-generated league games when available.</Text>
         </Card>
 
-        <Card title="Team Leaders" subtitle="Simple season averages update automatically from completed selected-team box scores.">
+        <Card title="Team Leaders" subtitle="Simple season averages update automatically from completed saved box scores.">
           <Text style={styles.meta}>
             Leading Scorer: {summary?.scoringLeader ? `${summary.scoringLeader.playerName} · ${summary.scoringLeader.averages.points.toFixed(1)} PPG` : 'No games yet'}
           </Text>
@@ -54,10 +54,10 @@ export default function TeamStatsScreen({
           </Text>
         </Card>
 
-        <Card title="Player Season Stats" subtitle="Sorted by points per game. Players without recorded selected-team box scores remain at zero.">
+        <Card title="Player Season Stats" subtitle="Sorted by points per game. Players without recorded box scores remain at zero.">
           {!summary?.players.length || !summary.gamesWithBoxScores ? (
             <Text style={styles.empty}>
-              No selected-team box scores yet. Simulate a selected-team game to start building season averages.
+              No saved box scores yet. Simulate games to start building season averages.
             </Text>
           ) : (
             <View style={styles.list}>
@@ -87,7 +87,7 @@ export default function TeamStatsScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   shell: {
     paddingHorizontal: 20,
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -110,15 +110,15 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   noticeText: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,

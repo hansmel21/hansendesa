@@ -138,6 +138,7 @@ function createNextRecruitingState(careerSave: CareerSave): RecruitingStateSnaps
   const previous = careerSave.state.recruitingState;
   return {
     recruitPool: generateRecruitPool(careerSave),
+    discoveredRecruitIds: previous?.discoveredRecruitIds || [],
     watchlistIds: previous?.watchlistIds || [],
     boardPriorities: previous?.boardPriorities || {},
     boardUpdates: previous?.boardUpdates || [],

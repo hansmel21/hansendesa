@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import AnimatedSegmentedTabs from '../components/AnimatedSegmentedTabs';
 import BoxScoreTable from '../components/BoxScoreTable';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -8,98 +9,133 @@ import RecapStatCard from '../components/RecapStatCard';
 import { getPostGameRecap } from '../engine/postGameRecapEngine';
 import type { CareerSave } from '../models/CareerSave';
 
+type RecapTab = 'box' | 'team' | 'notes' | 'plays';
+
 interface PostGameRecapScreenProps {
   careerSave: CareerSave;
   gameId: string | null;
-  onBackToHistory: () => void;
-  onBackToWeeklySummary: () => void;
-  onOpenTeamStats: () => void;
-  onOpenLegacyPrototype: () => void;
+  onContinue: () => void;
   statusMessage?: string | null;
 }
 
 export default function PostGameRecapScreen({
   careerSave,
   gameId,
-  onBackToHistory,
-  onBackToWeeklySummary,
-  onOpenTeamStats,
-  onOpenLegacyPrototype,
+  onContinue,
   statusMessage,
 }: PostGameRecapScreenProps) {
   const recap = useMemo(() => getPostGameRecap(careerSave, gameId), [careerSave, gameId]);
+  const [activeTab, setActiveTab] = useState<RecapTab>('box');
+
+  const tabs = useMemo(() => [
+    { key: 'box' as const, label: 'Box Score' },
+    { key: 'team' as const, label: 'Team Stats' },
+    { key: 'notes' as const, label: 'Notes' },
+    { key: 'plays' as const, label: 'Highlights' },
+  ], []);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
         {recap ? (
           <>
-            <Card title={recap.headline} subtitle={recap.subheadline}>
-              <Text style={styles.score}>{recap.finalScoreLabel}</Text>
-              <Text style={styles.meta}>
-                Season {recap.season} · Week {recap.week} · {recap.venueLabel}
-              </Text>
-              <Text style={[styles.result, recap.resultLabel === 'Win' ? styles.resultWin : styles.resultLoss]}>
-                {recap.resultLabel}
-              </Text>
-              <Text style={styles.summary}>{recap.summaryText}</Text>
-            </Card>
-
-            <Card title="Recap Snapshot" subtitle="Quick native post-game view built from the saved result only.">
-              <View style={styles.statGrid}>
-                {recap.statCards.map((stat) => (
-                  <RecapStatCard key={stat.label} stat={stat} />
-                ))}
+            <View style={styles.scoreboardHero}>
+              <View style={styles.scoreHeader}>
+                <Text style={styles.weekLabel}>Season {recap.season} · Week {recap.week} · {recap.venueLabel}</Text>
+                <Text style={[styles.result, recap.resultLabel === 'Win' ? styles.resultWin : styles.resultLoss]}>
+                  {recap.resultLabel}
+                </Text>
               </View>
-            </Card>
 
-            <Card title="Key Factors">
-              {recap.keyFactors.map((factor) => (
-                <Text key={factor} style={styles.listItem}>
-                  • {factor}
-                </Text>
-              ))}
-            </Card>
+              <View style={styles.scoreboardRow}>
+                <View style={styles.scoreTeam}>
+                  <View style={[styles.logoMark, { backgroundColor: recap.selectedTeamColor }]}>
+                    <Text style={styles.logoText}>{getTeamMonogram(recap.selectedTeamName)}</Text>
+                  </View>
+                  <Text style={styles.teamName} numberOfLines={1}>{recap.selectedTeamName}</Text>
+                  <Text style={styles.points}>{recap.selectedTeamScore}</Text>
+                </View>
 
-            <Card title="Game Plan Review">
-              <Text style={styles.summary}>{recap.gamePlanSummary}</Text>
-              <Text style={styles.summary}>{recap.coachingReview}</Text>
-            </Card>
+                <Text style={styles.scoreDivider}>-</Text>
 
-            <Card title="Box Score" subtitle="Basic player stats saved when the selected-team game was simulated.">
-              {recap.selectedTeamBoxScore.length ? (
-                <BoxScoreTable teamName={recap.selectedTeamName} playerStats={recap.selectedTeamBoxScore} />
-              ) : (
-                <Text style={styles.placeholderText}>No selected-team box score is available for this game.</Text>
-              )}
+                <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
+                  <View style={[styles.logoMark, { backgroundColor: recap.opponentTeamColor }]}>
+                    <Text style={styles.logoText}>{getTeamMonogram(recap.opponentName)}</Text>
+                  </View>
+                  <Text style={[styles.teamName, styles.teamNameRight]} numberOfLines={1}>{recap.opponentName}</Text>
+                  <Text style={styles.points}>{recap.opponentScore}</Text>
+                </View>
+              </View>
+            </View>
 
-              {recap.opponentBoxScore.length ? (
-                <BoxScoreTable teamName={recap.opponentName} playerStats={recap.opponentBoxScore} />
-              ) : (
-                <Text style={styles.placeholderText}>No opponent box score is available for this game.</Text>
-              )}
-            </Card>
+            <AnimatedSegmentedTabs<RecapTab> tabs={tabs} activeKey={activeTab} onChange={setActiveTab} />
 
-            <Card title="Next-Step Notes">
-              {recap.nextStepNotes.map((note) => (
-                <Text key={note} style={styles.listItem}>
-                  • {note}
-                </Text>
-              ))}
-            </Card>
+            {activeTab === 'box' ? (
+              <Card title="Box Score">
+                {recap.selectedTeamBoxScore.length ? (
+                  <BoxScoreTable teamName={recap.selectedTeamName} playerStats={recap.selectedTeamBoxScore} />
+                ) : (
+                  <Text style={styles.placeholderText}>No selected-team box score is available for this game.</Text>
+                )}
+
+                {recap.opponentBoxScore.length ? (
+                  <BoxScoreTable teamName={recap.opponentName} playerStats={recap.opponentBoxScore} />
+                ) : (
+                  <Text style={styles.placeholderText}>No opponent box score is available for this game.</Text>
+                )}
+              </Card>
+            ) : null}
+
+            {activeTab === 'team' ? (
+              <Card title="Team Stats">
+                <View style={styles.statGrid}>
+                  {recap.statCards.map((stat) => (
+                    <RecapStatCard key={stat.label} stat={stat} />
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+
+            {activeTab === 'notes' ? (
+              <Card title="Game Notes">
+                <Text style={styles.summary}>{recap.summaryText}</Text>
+                <Text style={styles.noteTitle}>Key Factors</Text>
+                <View style={styles.factorList}>
+                  {recap.keyFactors.map((factor) => (
+                    <Text key={factor} style={styles.factorItem}>
+                      - {factor}
+                    </Text>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+
+            {activeTab === 'plays' ? (
+              <Card title="Highlights">
+                {recap.playByPlayHighlights.length ? (
+                  <View style={styles.highlightList}>
+                    {recap.playByPlayHighlights.map((event) => (
+                      <View key={`${event.quarter}_${event.clock}_${event.description}`} style={styles.highlightRow}>
+                        <Text style={styles.highlightClock}>Q{event.quarter} {event.clock}</Text>
+                        <Text style={styles.highlightText}>{event.description.replace(/^Q\d\s\d{1,2}:\d{2}\s-\s/, '')}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.placeholderText}>No play-by-play highlights were saved for this game.</Text>
+                )}
+              </Card>
+            ) : null}
           </>
         ) : (
-          <Card title="Post-Game Recap">
+          <Card title="Game Recap">
             <Text style={styles.placeholderText}>The selected completed game could not be found in this career save.</Text>
           </Card>
         )}
 
-        <Card title="Actions">
-          <Button label="Back To Game History" onPress={onBackToHistory} />
-          <Button label="Team Season Stats" onPress={onOpenTeamStats} variant="secondary" />
-          <Button label="Back To Weekly Summary" onPress={onBackToWeeklySummary} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
+        <View style={styles.continueWrap}>
+          <Button label="Continue" onPress={onContinue} />
+        </View>
 
         {statusMessage ? (
           <View style={styles.notice}>
@@ -111,31 +147,47 @@ export default function PostGameRecapScreen({
   );
 }
 
+function getTeamMonogram(name: string): string {
+  return name.slice(0, 3).toUpperCase();
+}
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   shell: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 24,
     flexGrow: 1,
-    gap: 18,
+    gap: 14,
   },
-  score: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: '800',
+  scoreboardHero: {
+    backgroundColor: '#101013',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 14,
   },
-  meta: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
+  scoreHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  weekLabel: {
+    color: 'rgba(245,245,247,0.66)',
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
   },
   result: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
+    textTransform: 'uppercase',
   },
   resultWin: {
     color: '#86EFAC',
@@ -143,34 +195,115 @@ const styles = StyleSheet.create({
   resultLoss: {
     color: '#FCA5A5',
   },
-  summary: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  statGrid: {
+  scoreboardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
-  listItem: {
-    color: '#E5E7EB',
+  scoreTeam: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  scoreTeamRight: {
+    alignItems: 'flex-end',
+  },
+  logoMark: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: 'monospace',
+  },
+  teamName: {
+    color: '#F5F5F7',
+    fontSize: 14,
+    fontWeight: '700',
+    maxWidth: 132,
+  },
+  teamNameRight: {
+    textAlign: 'right',
+  },
+  points: {
+    color: '#F5F5F7',
+    fontSize: 34,
+    fontWeight: '900',
+    lineHeight: 38,
+  },
+  scoreDivider: {
+    color: 'rgba(245,245,247,0.40)',
+    fontSize: 26,
+    fontWeight: '800',
+    paddingTop: 42,
+  },
+  summary: {
+    color: 'rgba(245,245,247,0.72)',
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
+  },
+  noteTitle: {
+    color: '#F5F5F7',
+    fontSize: 13,
+    fontWeight: '800',
+    marginTop: 12,
+  },
+  statGrid: {
+    gap: 10,
+  },
+  factorList: {
+    marginTop: 12,
+    gap: 6,
+  },
+  factorItem: {
+    color: 'rgba(245,245,247,0.72)',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  highlightList: {
+    gap: 8,
+  },
+  highlightRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  highlightClock: {
+    width: 60,
+    color: '#E76A33',
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: 'monospace',
+  },
+  highlightText: {
+    flex: 1,
+    color: 'rgba(245,245,247,0.72)',
+    fontSize: 12,
+    lineHeight: 18,
   },
   placeholderText: {
     color: 'rgba(255,255,255,0.62)',
     fontSize: 13,
     lineHeight: 20,
   },
+  continueWrap: {
+    paddingHorizontal: 4,
+  },
   notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   noticeText: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,

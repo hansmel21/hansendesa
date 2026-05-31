@@ -105,7 +105,7 @@ export default function SaveSlotScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   shell: {
     paddingHorizontal: 20,
@@ -114,15 +114,15 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   profileSummary: {
-    backgroundColor: '#141B27',
+    backgroundColor: '#16161A',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 5,
   },
   profileName: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 16,
     fontWeight: '800',
   },
@@ -132,15 +132,15 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   noticeText: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,

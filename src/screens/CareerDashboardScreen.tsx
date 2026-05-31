@@ -1,21 +1,18 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import ActionGrid from '../components/ActionGrid';
-import ActionTile from '../components/ActionTile';
 import AppShell from '../components/AppShell';
-import PrimaryActionButton from '../components/PrimaryActionButton';
-import RecentResultMiniCard from '../components/RecentResultMiniCard';
-import ScreenHeader from '../components/ScreenHeader';
-import SectionCard from '../components/SectionCard';
+import StatusDetailsModal from '../components/StatusDetailsModal';
 import StatusPill from '../components/StatusPill';
-import TeamLeaderCard from '../components/TeamLeaderCard';
-import WeeklyTimelineCard from '../components/WeeklyTimelineCard';
 import { getDashboardSummary } from '../engine/dashboardEngine';
+import { getCompletedGameResultForWeek } from '../engine/scheduleEngine';
 import { getTeamLeaders } from '../engine/teamLeadersEngine';
-import { getLatestCompletedRoundupTarget } from '../engine/weeklyRoundupEngine';
 import { getCurrentWeekSummary } from '../engine/weeklySimulationEngine';
 import type { CareerSave } from '../models/CareerSave';
+import { getSelectedTeamFromCareerSave } from '../state/careerStore';
+
+const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', successSoft: 'rgba(91,179,137,0.14)', warn: '#E8B14F', warnSoft: 'rgba(232,177,79,0.14)', danger: '#E26060', dangerSoft: 'rgba(226,96,96,0.14)' };
+const FONT_MONO = 'monospace';
 
 interface CareerDashboardScreenProps {
   careerSave: CareerSave;
@@ -34,6 +31,7 @@ interface CareerDashboardScreenProps {
   onOpenOfferQueue: () => void;
   onOpenRecruitingOffers: () => void;
   onOpenWeeklySummary: () => void;
+  onOpenScheduledGameDetails: () => void;
   onOpenPlayerProfile: (playerId: string) => void;
   onOpenLegacyPrototype: () => void;
   onReturnToMenu: () => void;
@@ -44,14 +42,12 @@ const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'team', label: 'Team' },
   { key: 'week', label: 'Week' },
-  { key: 'recruiting', label: 'Recruiting' },
+  { key: 'recruiting', label: 'Scouting' },
   { key: 'league', label: 'League' },
 ];
 
-function getPillTone(label: string) {
-  if (/ready|stable|warm|good/i.test(label)) return 'success' as const;
-  if (/warning|needs|fragile|cold|risk/i.test(label)) return 'warning' as const;
-  return 'accent' as const;
+function monogram(name: string): string {
+  return name.slice(0, 3).toUpperCase();
 }
 
 export default function CareerDashboardScreen({
@@ -71,18 +67,41 @@ export default function CareerDashboardScreen({
   onOpenOfferQueue,
   onOpenRecruitingOffers,
   onOpenWeeklySummary,
+  onOpenScheduledGameDetails,
   onOpenPlayerProfile,
   onOpenLegacyPrototype,
   onReturnToMenu,
   statusMessage,
 }: CareerDashboardScreenProps) {
   const dashboardSummary = getDashboardSummary(careerSave);
-  const latestRoundupTarget = getLatestCompletedRoundupTarget(careerSave);
   const teamLeaders = getTeamLeaders(careerSave);
   const weeklySummary = getCurrentWeekSummary(careerSave);
-  const nextActionSubtitle = weeklySummary.weeklyContext.upcomingGame
-    ? `${weeklySummary.weeklyContext.upcomingGame.isHomeGame ? 'vs' : '@'} ${weeklySummary.weeklyContext.upcomingGame.opponentTeamName}`
-    : 'No current weekly matchup available';
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  const completedGame = getCompletedGameResultForWeek(careerSave, careerSave.state.week);
+
+  const upcomingGame = weeklySummary.weeklyContext.upcomingGame;
+  const rotationReady = weeklySummary.rotationReadiness.status === 'ready';
+  const planReady = Boolean(weeklySummary.weeklyContext.selectedGamePlan);
+  const [activeStatusDetail, setActiveStatusDetail] = useState<'rotation' | 'gamePlan' | null>(null);
+  const gameCompleted = Boolean(completedGame || upcomingGame?.played || upcomingGame?.status === 'completed');
+  const myCode = monogram(dashboardSummary.selectedTeamName);
+  const myColor = selectedTeam?.primaryColor || C.bg3;
+  const record = dashboardSummary.recordSummary;
+  const standingText = record.standingLabel.includes(' · ')
+    ? record.standingLabel.split(' · ')[0]
+    : '—';
+  const boardGoal = dashboardSummary.boardExpectations[0] || null;
+  const coachLastName = dashboardSummary.coachName.split(' ').slice(-1)[0];
+  const isHomeGame = upcomingGame?.isHomeGame ?? true;
+  const primaryAction = !gameCompleted
+    ? { label: 'Prepare Game', sub: rotationReady ? 'Projected plan and matchup read' : 'Rotation missing, but prep flow is ready', onPress: onOpenScheduledGameDetails }
+    : completedGame
+      ? { label: 'View Recap', sub: 'Final score, box score, key factors', onPress: () => onOpenPostGameRecap(completedGame.gameId) }
+      : { label: 'Advance Week', sub: 'The scheduled game is complete', onPress: onOpenWeeklySummary };
+  const prepareOrRecapAction = completedGame
+    ? { label: 'Game Recap', onPress: () => onOpenPostGameRecap(completedGame.gameId) }
+    : { label: 'Prepare Game', onPress: onOpenScheduledGameDetails };
+  const lastResult = dashboardSummary.latestResult;
 
   return (
     <AppShell
@@ -96,213 +115,302 @@ export default function CareerDashboardScreen({
         if (key === 'league') onOpenLeagueTable();
       }}
     >
-      <ScreenHeader
-        eyebrow="Career Hub"
-        title={dashboardSummary.selectedTeamName}
-        subtitle={`${dashboardSummary.coachName} · Season ${dashboardSummary.currentSeason} · Week ${dashboardSummary.currentWeek}`}
-        rightContent={<StatusPill label={dashboardSummary.recordSummary.standingLabel} tone="accent" />}
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={[styles.headerMonogram, { backgroundColor: myColor }]}>
+          <Text style={styles.headerMonogramText}>{myCode}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.headerTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
+          <Text style={styles.headerMeta}>
+            Coach {coachLastName} · S{dashboardSummary.currentSeason} · Wk {dashboardSummary.currentWeek}
+          </Text>
+        </View>
+        <Pressable onPress={onReturnToMenu} style={styles.menuBtn}>
+          <View style={[styles.menuDot, { marginBottom: 2.5 }]} />
+          <View style={styles.menuDot} />
+          <View style={[styles.menuDot, { marginTop: 2.5 }]} />
+        </Pressable>
+      </View>
+
+      {/* Context strip */}
+      <View style={styles.contextStrip}>
+        <View style={styles.contextStat}>
+          <Text style={styles.contextLabel}>Record</Text>
+          <Text style={styles.contextValue}>{record.wins}–{record.losses}</Text>
+        </View>
+        <View style={styles.contextStat}>
+          <Text style={styles.contextLabel}>Standing</Text>
+          <Text style={styles.contextValue}>{standingText}</Text>
+        </View>
+      </View>
+
+      {/* Next Game hero */}
+      <View style={styles.section}>
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionTitle}>Next Game · Week {dashboardSummary.currentWeek}</Text>
+          <Pressable onPress={onOpenWeeklySummary}>
+            <Text style={styles.sectionAction}>Weekly Hub →</Text>
+          </Pressable>
+        </View>
+        <View style={styles.heroCard}>
+          {upcomingGame ? (
+            <>
+              <View style={styles.scoreboard}>
+                <View style={styles.scoreTeam}>
+                  <View style={[styles.scoreMonogram, { backgroundColor: myColor }]}>
+                    <Text style={styles.scoreMonogramText}>{myCode}</Text>
+                  </View>
+                  <Text style={styles.scoreTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
+                  <Text style={styles.scoreTeamLabel}>{isHomeGame ? 'Home' : 'Away'}</Text>
+                </View>
+                <Text style={styles.vsLabel}>vs</Text>
+                <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
+                  <View style={[styles.scoreMonogram, { backgroundColor: C.bg3 }]}>
+                    <Text style={styles.scoreMonogramText}>{monogram(upcomingGame.opponentTeamName)}</Text>
+                  </View>
+                  <Text style={[styles.scoreTeamName, { textAlign: 'right' }]} numberOfLines={1}>{upcomingGame.opponentTeamName}</Text>
+                  <Text style={styles.scoreTeamLabel}>{isHomeGame ? `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}` : `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}`}</Text>
+                </View>
+              </View>
+
+              <View style={styles.statusPillRow}>
+                <StatusPill
+                  label={rotationReady ? 'Rotation Ready' : 'Rotation Needed'}
+                  tone={rotationReady ? 'success' : 'warning'}
+                  onPress={() => setActiveStatusDetail('rotation')}
+                />
+                <StatusPill
+                  label={planReady ? 'Game Plan Saved' : 'Game Plan Needed'}
+                  tone={planReady ? 'success' : 'warning'}
+                  onPress={() => setActiveStatusDetail('gamePlan')}
+                />
+                <StatusPill label={upcomingGame.isHomeGame ? 'Home Game' : 'Road Game'} tone="muted" />
+              </View>
+
+              <Pressable onPress={primaryAction.onPress} style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}>
+                <View style={{ gap: 2 }}>
+                  <Text style={styles.heroCtaText}>{primaryAction.label}</Text>
+                  <Text style={styles.heroCtaSub}>{primaryAction.sub}</Text>
+                </View>
+                <View style={{ width: 0, height: 0, borderTopWidth: 5, borderBottomWidth: 5, borderLeftWidth: 8, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.bg0 }} />
+              </Pressable>
+            </>
+          ) : (
+            <Text style={styles.emptyText}>No game scheduled this week.</Text>
+          )}
+        </View>
+      </View>
+
+      <StatusDetailsModal
+        visible={activeStatusDetail === 'rotation'}
+        title={rotationReady ? 'Rotation Ready' : 'Rotation Needed'}
+        statusLabel={rotationReady ? 'Rotation Ready' : 'Rotation Needed'}
+        tone={rotationReady ? 'success' : 'warning'}
+        summary={rotationReady
+          ? 'Your saved rotation is available for the next game simulation.'
+          : 'The next game can be reviewed, but simulation needs a saved rotation first.'}
+        items={rotationReady
+          ? ['A saved rotation exists for the selected team.', 'Minutes and lineup data can be used by the simulation.', 'Open Rotation if you want to adjust player roles before the game.']
+          : ['Open Team > Rotation.', 'Set starters and bench minutes.', 'Save the rotation before simulating the game.']}
+        actionLabel="Open Rotation"
+        onActionPress={onOpenRotation}
+        onClose={() => setActiveStatusDetail(null)}
       />
 
-      <SectionCard title="Header Card" subtitle="Your current club context and season state.">
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryBlock}>
-            <Text style={styles.summaryLabel}>Coach</Text>
-            <Text style={styles.summaryValue}>{dashboardSummary.coachName}</Text>
-          </View>
-          <View style={styles.summaryBlock}>
-            <Text style={styles.summaryLabel}>Record</Text>
-            <Text style={styles.summaryValue}>
-              {dashboardSummary.recordSummary.wins}-{dashboardSummary.recordSummary.losses}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.pillRow}>
-          <StatusPill label={`Week ${dashboardSummary.currentWeek}`} tone="accent" />
-          <StatusPill label={dashboardSummary.jobSecurity} tone={getPillTone(dashboardSummary.jobSecurity)} />
-          <StatusPill label={dashboardSummary.leagueLevel} tone="muted" />
-        </View>
-      </SectionCard>
+      <StatusDetailsModal
+        visible={activeStatusDetail === 'gamePlan'}
+        title={planReady ? 'Game Plan Saved' : 'Game Plan Needed'}
+        statusLabel={planReady ? 'Game Plan Saved' : 'Game Plan Needed'}
+        tone={planReady ? 'success' : 'warning'}
+        summary={planReady
+          ? 'The saved weekly game plan will be attached to the next simulation and used by the possession engine.'
+          : 'Prepare Game lets you choose offense, defense, pace, and weekly focus before simulating.'}
+        items={planReady
+          ? ['The selected plan is stored in the weekly context.', 'Simulation reads the plan for shot profile, tempo, defensive style, and focus effects.', 'You can still reopen Prepare Game to change it before simulating.']
+          : ['Open Prepare Game.', 'Choose your offensive style, defensive style, pace, and focus.', 'Use Game Plan to save it and continue to simulation.']}
+        actionLabel="Prepare Game"
+        onActionPress={onOpenScheduledGameDetails}
+        onClose={() => setActiveStatusDetail(null)}
+      />
 
-      <SectionCard title="Next Action" subtitle="The weekly hub is the main game loop entry point.">
-        <Text style={styles.primaryLine}>Weekly Hub: {nextActionSubtitle}</Text>
-        <Text style={styles.secondaryLine}>Rotation: {weeklySummary.rotationReadiness.message}</Text>
-        <PrimaryActionButton
-          label="Go To Weekly Hub"
-          caption="Set rotation, review the game, save the plan, simulate, recap, and advance."
-          onPress={onOpenWeeklySummary}
-        />
-      </SectionCard>
-
-      <SectionCard title="Team Snapshot" subtitle="Quick selected-team context from saved results and trends.">
-        <View style={styles.snapshotGrid}>
-          <View style={styles.snapshotItem}>
-            <Text style={styles.snapshotLabel}>Last Result</Text>
-            <Text style={styles.snapshotValue}>{dashboardSummary.recordSummary.lastResultLabel}</Text>
-          </View>
-          <View style={styles.snapshotItem}>
-            <Text style={styles.snapshotLabel}>Top Scorer</Text>
-            <Text style={styles.snapshotValue}>
-              {teamLeaders.performanceSnapshot?.topScorer
-                ? `${teamLeaders.performanceSnapshot.topScorer.playerName} · ${teamLeaders.performanceSnapshot.topScorer.value}`
-                : 'No games yet'}
-            </Text>
-          </View>
-          <View style={styles.snapshotItem}>
-            <Text style={styles.snapshotLabel}>Hottest Player</Text>
-            <Text style={styles.snapshotValue}>
-              {teamLeaders.performanceSnapshot?.hottestPlayer
-                ? `${teamLeaders.performanceSnapshot.hottestPlayer.playerName} · ${teamLeaders.performanceSnapshot.hottestPlayer.value}`
-                : 'No trend yet'}
-            </Text>
-          </View>
-          <View style={styles.snapshotItem}>
-            <Text style={styles.snapshotLabel}>Board</Text>
-            <Text style={styles.snapshotValue}>{dashboardSummary.boardExpectations[0] || 'No board target yet'}</Text>
+      {lastResult ? (
+        <View style={styles.sectionFlat}>
+          <View style={styles.boardCard}>
+            <Text style={styles.boardLabel}>Last Result</Text>
+            <Text style={styles.boardGoal}>{lastResult.resultLabel} vs {lastResult.opponentName} · {lastResult.finalScoreLabel}</Text>
           </View>
         </View>
-      </SectionCard>
+      ) : null}
 
-      <SectionCard title="Main Actions" subtitle="Use these to move through the core career loop.">
-        <ActionGrid>
-          <ActionTile title="Team Roster" subtitle="Roster and player access." onPress={onOpenTeamRoster} />
-          <ActionTile title="Rotation" subtitle="Manage minutes and starters." onPress={onOpenRotation} statusLabel={weeklySummary.rotationReadiness.status} />
-          <ActionTile title="Lineup Analysis" subtitle="On-paper unit strength." onPress={onOpenLineupAnalysis} />
-          <ActionTile title="Team Stats" subtitle="Season averages and totals." onPress={onOpenTeamStats} />
-          <ActionTile title="Weekly Hub" subtitle="Main weekly flow." onPress={onOpenWeeklySummary} statusLabel={`Week ${dashboardSummary.currentWeek}`} />
-          <ActionTile title="League Table" subtitle="Current table from completed games." onPress={onOpenLeagueTable} />
-          <ActionTile title="Game History" subtitle="Selected-team games only." onPress={onOpenGameHistory} />
-          <ActionTile title="Recruiting" subtitle="Recruiting hub and prospect pool." onPress={onOpenRecruiting} />
-        </ActionGrid>
-      </SectionCard>
-
-      <SectionCard title="Recruiting Actions" subtitle="The recruiting flow stays grouped in one place.">
-        <ActionGrid>
-          <ActionTile title="Recruiting" subtitle="Pool, filters, and team needs." onPress={onOpenRecruiting} />
-          <ActionTile title="Recruiting Board" subtitle="Watchlist and priorities." onPress={onOpenRecruitingBoard} />
-          <ActionTile title="Recruiting Pursuit" subtitle="Active target planning." onPress={onOpenRecruitingPursuit} />
-          <ActionTile title="Offer Queue" subtitle="Planned offer targets." onPress={onOpenOfferQueue} />
-          <ActionTile title="Recruiting Offers" subtitle="Drafts and non-binding offers." onPress={onOpenRecruitingOffers} />
-          <ActionTile title="Development Preview" subtitle="Player outlook only." onPress={onOpenDevelopmentPreview} />
-        </ActionGrid>
-      </SectionCard>
-
-      <SectionCard title="Recent Result" subtitle="Open the latest recap or saved roundup from here.">
-        <RecentResultMiniCard latestResult={dashboardSummary.latestResult} />
-        {latestRoundupTarget ? (
-          <PrimaryActionButton
-            label="Latest League Roundup"
-            caption={`Open Week ${latestRoundupTarget.week} results across the primary league.`}
-            onPress={onOpenWeeklyRoundup}
-          />
-        ) : null}
-      </SectionCard>
-
-      <SectionCard title="Team Leaders" subtitle="Tap a leader to open the native player profile.">
-        {teamLeaders.leaders.length ? (
-          <View style={styles.stack}>
-            {teamLeaders.leaders.map((leader) => (
-              <TeamLeaderCard key={leader.key} leader={leader} onPress={() => onOpenPlayerProfile(leader.playerId)} />
+      {/* Top Performers */}
+      {teamLeaders.leaders.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Top Performers</Text>
+            <Pressable onPress={onOpenTeamRoster}>
+              <Text style={styles.sectionAction}>Squad →</Text>
+            </Pressable>
+          </View>
+          <View style={styles.listCard}>
+            {teamLeaders.leaders.slice(0, 3).map((leader, i) => (
+              <Pressable
+                key={leader.key}
+                onPress={() => onOpenPlayerProfile(leader.playerId)}
+                style={[styles.performerRow, i < Math.min(teamLeaders.leaders.length, 3) - 1 && styles.rowBorder]}
+              >
+                <View style={styles.posBadge}>
+                  <Text style={styles.posBadgeText}>{leader.position}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.performerName}>{leader.playerName}</Text>
+                  <Text style={styles.performerStat}>{leader.label}: {leader.value}</Text>
+                </View>
+                <View style={{ width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4, borderLeftWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.text3 }} />
+              </Pressable>
             ))}
           </View>
-        ) : (
-          <Text style={styles.emptyText}>Team leaders will appear after your first simulated game.</Text>
-        )}
-      </SectionCard>
+        </View>
+      ) : null}
 
-      <SectionCard title="Recent Weeks" subtitle="Newest first. Open recaps directly from the timeline.">
-        {dashboardSummary.recentTimeline.length ? (
-          <View style={styles.stack}>
-            {dashboardSummary.recentTimeline.map((item) => (
-              <WeeklyTimelineCard
+      {/* Recent Weeks */}
+      {dashboardSummary.recentTimeline.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Recent Weeks</Text>
+            <Pressable onPress={onOpenGameHistory}>
+              <Text style={styles.sectionAction}>History →</Text>
+            </Pressable>
+          </View>
+          <View style={styles.listCard}>
+            {dashboardSummary.recentTimeline.map((item, i) => (
+              <Pressable
                 key={item.id}
-                item={item}
-                onOpenRecap={onOpenPostGameRecap}
-                onOpenWeeklySummary={onOpenWeeklySummary}
-              />
+                onPress={() => item.hasCompletedGame && item.gameId ? onOpenPostGameRecap(item.gameId) : onOpenWeeklySummary()}
+                style={[styles.weekRow, i < dashboardSummary.recentTimeline.length - 1 && styles.rowBorder]}
+              >
+                <View style={[
+                  styles.resultBadge,
+                  { backgroundColor: item.resultLabel === 'Win' ? C.successSoft : item.resultLabel === 'Loss' ? C.dangerSoft : C.bg3 },
+                ]}>
+                  <Text style={[
+                    styles.resultBadgeText,
+                    { color: item.resultLabel === 'Win' ? C.success : item.resultLabel === 'Loss' ? C.danger : C.text2 },
+                  ]}>
+                    {item.resultLabel ? item.resultLabel[0] : 'Wk'}
+                  </Text>
+                </View>
+                {item.opponentName ? (
+                  <View style={styles.weekMonogram}>
+                    <Text style={styles.weekMonogramText}>{monogram(item.opponentName)}</Text>
+                  </View>
+                ) : null}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.weekRowTitle}>
+                    {item.opponentName ? `vs ${item.opponentName}` : item.headline}
+                  </Text>
+                  <Text style={styles.weekRowSub}>Week {item.week}</Text>
+                </View>
+                {item.finalScoreLabel ? (
+                  <Text style={styles.weekScore}>{item.finalScoreLabel}</Text>
+                ) : null}
+              </Pressable>
             ))}
           </View>
-        ) : (
-          <Text style={styles.emptyText}>No weekly history yet. Simulate your first game to start building your season timeline.</Text>
-        )}
-        <PrimaryActionButton label="View All Game History" onPress={onOpenGameHistory} />
-      </SectionCard>
+        </View>
+      ) : null}
 
-      <SectionCard title="System" subtitle="Utility and fallback actions.">
-        <ActionGrid>
-          <ActionTile title="Open Legacy Prototype" subtitle="Fallback playable WebView." onPress={onOpenLegacyPrototype} />
-          <ActionTile title="Return To Menu" subtitle="Leave the active native hub." onPress={onReturnToMenu} />
-        </ActionGrid>
-      </SectionCard>
+      {/* Board Goal */}
+      {boardGoal ? (
+        <View style={styles.sectionFlat}>
+          <View style={styles.boardCard}>
+            <Text style={styles.boardLabel}>League Position</Text>
+            <Text style={styles.boardGoal}>{record.standingLabel}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.sectionFlat}>
+        <View style={styles.quickActionsCard}>
+          <Text style={styles.boardLabel}>Quick Actions</Text>
+          <View style={styles.quickActionsRow}>
+            <Pressable onPress={onOpenRotation} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+              <Text style={styles.quickActionTitle}>Rotation</Text>
+            </Pressable>
+            <Pressable onPress={prepareOrRecapAction.onPress} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+              <Text style={styles.quickActionTitle}>{prepareOrRecapAction.label}</Text>
+            </Pressable>
+            <Pressable onPress={onOpenRecruiting} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+              <Text style={styles.quickActionTitle}>Scouting</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      {boardGoal ? (
+        <View style={styles.sectionFlat}>
+          <View style={styles.boardCard}>
+            <Text style={styles.boardLabel}>Board Target</Text>
+            <Text style={styles.boardGoal}>{boardGoal}</Text>
+          </View>
+        </View>
+      ) : null}
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  summaryBlock: {
-    flex: 1,
-    gap: 4,
-  },
-  summaryLabel: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  summaryValue: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  primaryLine: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  secondaryLine: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  snapshotGrid: {
-    gap: 12,
-  },
-  snapshotItem: {
-    backgroundColor: '#141C2B',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    padding: 14,
-    gap: 4,
-  },
-  snapshotLabel: {
-    color: 'rgba(255,255,255,0.52)',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  snapshotValue: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '700',
-  },
-  stack: {
-    gap: 12,
-  },
-  emptyText: {
-    color: 'rgba(255,255,255,0.62)',
-    fontSize: 13,
-    lineHeight: 20,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 54, paddingBottom: 4 },
+  headerMonogram: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  headerMonogramText: { color: '#fff', fontSize: 13, fontWeight: '700', fontFamily: FONT_MONO, letterSpacing: 0.5 },
+  headerTeamName: { color: C.text0, fontSize: 18, fontWeight: '600', letterSpacing: 0 },
+  headerMeta: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 2 },
+  menuBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg1, alignItems: 'center', justifyContent: 'center' },
+  menuDot: { width: 3.5, height: 3.5, borderRadius: 999, backgroundColor: C.text1 },
+  contextStrip: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 14 },
+  contextStat: { flex: 1, backgroundColor: C.bg1, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  contextLabel: { color: C.text2, fontSize: 10, fontFamily: FONT_MONO, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: '700', marginBottom: 5 },
+  contextValue: { color: C.text0, fontFamily: FONT_MONO, fontSize: 18, fontWeight: '800', letterSpacing: 0 },
+  section: { paddingHorizontal: 20, paddingTop: 20 },
+  sectionFlat: { paddingHorizontal: 20, paddingTop: 16 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
+  sectionTitle: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, fontWeight: '500', letterSpacing: 0.8, textTransform: 'uppercase' },
+  sectionAction: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO },
+  heroCard: { backgroundColor: C.bg1, borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
+  scoreboard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: 12 },
+  scoreTeam: { flex: 1, alignItems: 'flex-start' },
+  scoreTeamRight: { alignItems: 'flex-end' },
+  scoreMonogram: { width: 54, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  scoreMonogramText: { color: '#fff', fontSize: 14, fontWeight: '700', fontFamily: FONT_MONO, letterSpacing: 0.5 },
+  scoreTeamName: { color: C.text0, fontSize: 17, fontWeight: '600', letterSpacing: 0, maxWidth: 126 },
+  scoreTeamLabel: { color: C.text2, fontSize: 10, fontFamily: FONT_MONO, letterSpacing: 0.4, textTransform: 'uppercase', marginTop: 2 },
+  vsLabel: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '500' },
+  statusPillRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: C.line },
+  heroCta: { margin: 16, backgroundColor: C.accent, borderRadius: 12, height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
+  heroCtaPressed: { opacity: 0.88 },
+  heroCtaText: { color: C.bg0, fontSize: 15, fontWeight: '700' },
+  heroCtaSub: { color: C.bg0, fontSize: 10, fontFamily: FONT_MONO, textTransform: 'uppercase', opacity: 0.76 },
+  listCard: { backgroundColor: C.bg1, borderRadius: 18, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: C.line },
+  performerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  posBadge: { width: 32, height: 24, borderRadius: 6, backgroundColor: C.bg3, alignItems: 'center', justifyContent: 'center' },
+  posBadgeText: { color: C.text1, fontFamily: FONT_MONO, fontSize: 10, fontWeight: '600' },
+  performerName: { color: C.text0, fontSize: 14, fontWeight: '500' },
+  performerStat: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 0.3, marginTop: 1 },
+  weekRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  resultBadge: { width: 32, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  resultBadgeText: { fontFamily: FONT_MONO, fontWeight: '600', fontSize: 12 },
+  weekMonogram: { width: 26, height: 26, borderRadius: 7, backgroundColor: C.bg3, alignItems: 'center', justifyContent: 'center' },
+  weekMonogramText: { color: C.text2, fontSize: 9, fontWeight: '700', fontFamily: FONT_MONO },
+  weekRowTitle: { color: C.text0, fontSize: 13, fontWeight: '500' },
+  weekRowSub: { color: C.text2, fontSize: 11, marginTop: 1 },
+  weekScore: { color: C.text1, fontFamily: FONT_MONO, fontSize: 13 },
+  boardCard: { backgroundColor: C.bg1, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  boardLabel: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 0.6, textTransform: 'uppercase' },
+  boardGoal: { color: C.text0, fontSize: 13, fontWeight: '500' },
+  quickActionsCard: { backgroundColor: C.bg1, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  quickActionsRow: { flexDirection: 'row', gap: 8 },
+  quickActionTile: { flex: 1, backgroundColor: C.bg2, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  quickActionTitle: { color: C.text0, fontSize: 12, fontWeight: '600' },
+  emptyText: { color: C.text1, fontSize: 13, lineHeight: 20, padding: 16 },
 });

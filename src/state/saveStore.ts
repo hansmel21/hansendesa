@@ -176,6 +176,10 @@ function normalizeCompletedGame(game: Partial<SimpleScheduledGameResult>): Simpl
     summaryText: game.summaryText || 'Simple scheduled game result placeholder.',
     keyFactors: game.keyFactors || ['Simulation result placeholder.'],
     playerStats: (game.playerStats || []).map(normalizePlayerGameStats),
+    teamStats: Object.fromEntries(
+      Object.entries(game.teamStats || {}).map(([teamId, stat]) => [teamId, normalizeTeamGameStats(teamId, stat || {})]),
+    ),
+    playByPlay: (game.playByPlay || []).map((event, index) => normalizePlayByPlayEvent(event || {}, index)),
     selectedGamePlanUsed: normalizeProjectedGamePlan(game.selectedGamePlanUsed ?? null),
     simulationType: game.simulationType || 'selectedTeamSimple',
     createdAt,
@@ -202,6 +206,41 @@ function normalizePlayerGameStats(stat: Partial<PlayerGameStats>): PlayerGameSta
     threePa: Math.max(0, Math.round(stat.threePa ?? 0)),
     ftm: Math.max(0, Math.round(stat.ftm ?? 0)),
     fta: Math.max(0, Math.round(stat.fta ?? 0)),
+  };
+}
+
+function normalizeTeamGameStats(teamId: string, stat: Partial<SimpleScheduledGameResult['teamStats'][string]>) {
+  return {
+    teamId: stat.teamId || teamId,
+    points: Math.max(0, Math.round(stat.points ?? 0)),
+    rebounds: Math.max(0, Math.round(stat.rebounds ?? 0)),
+    assists: Math.max(0, Math.round(stat.assists ?? 0)),
+    steals: Math.max(0, Math.round(stat.steals ?? 0)),
+    blocks: Math.max(0, Math.round(stat.blocks ?? 0)),
+    turnovers: Math.max(0, Math.round(stat.turnovers ?? 0)),
+    fouls: Math.max(0, Math.round(stat.fouls ?? 0)),
+    fgm: Math.max(0, Math.round(stat.fgm ?? 0)),
+    fga: Math.max(0, Math.round(stat.fga ?? 0)),
+    threePm: Math.max(0, Math.round(stat.threePm ?? 0)),
+    threePa: Math.max(0, Math.round(stat.threePa ?? 0)),
+    ftm: Math.max(0, Math.round(stat.ftm ?? 0)),
+    fta: Math.max(0, Math.round(stat.fta ?? 0)),
+  };
+}
+
+function normalizePlayByPlayEvent(event: Partial<SimpleScheduledGameResult['playByPlay'][number]>, index: number) {
+  return {
+    possessionNumber: Math.max(1, Math.round(event.possessionNumber ?? index + 1)),
+    quarter: Math.max(1, Math.min(4, Math.round(event.quarter ?? 1))),
+    clock: event.clock || '10:00',
+    teamId: event.teamId || 'unknown_team',
+    playerId: event.playerId || undefined,
+    action: event.action || 'misc',
+    result: event.result || 'logged',
+    pointsAdded: Math.max(0, Math.round(event.pointsAdded ?? 0)),
+    homeScore: Math.max(0, Math.round(event.homeScore ?? 0)),
+    awayScore: Math.max(0, Math.round(event.awayScore ?? 0)),
+    description: event.description || 'Play logged.',
   };
 }
 
@@ -585,6 +624,7 @@ function normalizeRecruitingOffer(
 function normalizeRecruitingState(state: Partial<RecruitingStateSnapshot> | null): RecruitingStateSnapshot {
   return {
     recruitPool: (state?.recruitPool || []).map(normalizeRecruitProspect),
+    discoveredRecruitIds: state?.discoveredRecruitIds || [],
     watchlistIds: state?.watchlistIds || [],
     boardPriorities: state?.boardPriorities || {},
     boardUpdates: (state?.boardUpdates || []).map(normalizeRecruitingBoardUpdate),

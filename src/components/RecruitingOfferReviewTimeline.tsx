@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   item: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 19,
   },

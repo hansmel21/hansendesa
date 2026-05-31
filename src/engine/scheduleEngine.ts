@@ -7,6 +7,17 @@ import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import { stableInt } from '../utils/random';
 import { buildPrimaryLeagueTable, buildSecondaryLeagueTable } from './standingsEngine';
 
+export interface SelectedTeamGameResolution {
+  ok: boolean;
+  season: number;
+  week: number;
+  selectedTeamId: string | null;
+  game: UpcomingGameContext | null;
+  completedGame: SimpleScheduledGameResult | null;
+  source: 'weeklyContext' | 'derived' | 'completed' | null;
+  errorMessage?: string;
+}
+
 function isUpcomingGameForSelectedTeam(
   careerSave: CareerSave,
   game: UpcomingGameContext | null | undefined,
@@ -16,13 +27,76 @@ function isUpcomingGameForSelectedTeam(
   if (!selectedTeam || !game) {
     return false;
   }
-    return (
+  return (
     game.season === careerSave.state.season
     && game.week === week
     && (game.homeTeamId === selectedTeam.id || game.awayTeamId === selectedTeam.id)
     && Boolean(game.opponentTeamId)
     && game.opponentTeamId !== selectedTeam.id
   );
+}
+
+function isSameSelectedTeamGame(
+  left: UpcomingGameContext | null | undefined,
+  right: UpcomingGameContext | null | undefined,
+): boolean {
+  if (!left || !right) {
+    return false;
+  }
+
+  return (
+    left.season === right.season
+    && left.week === right.week
+    && left.homeTeamId === right.homeTeamId
+    && left.awayTeamId === right.awayTeamId
+    && left.opponentTeamId === right.opponentTeamId
+    && left.isHomeGame === right.isHomeGame
+  );
+}
+
+function buildCompletedGameContext(
+  careerSave: CareerSave,
+  selectedTeam: Team,
+  completedGame: SimpleScheduledGameResult,
+  fallbackGame?: UpcomingGameContext | null,
+): UpcomingGameContext | null {
+  const involvesSelectedTeam = completedGame.homeTeamId === selectedTeam.id || completedGame.awayTeamId === selectedTeam.id;
+  const opponentTeamId = !involvesSelectedTeam
+    ? null
+    : completedGame.homeTeamId === selectedTeam.id
+      ? completedGame.awayTeamId
+      : completedGame.homeTeamId;
+
+  if (!opponentTeamId || opponentTeamId === selectedTeam.id) {
+    return null;
+  }
+
+  const opponentTeam = careerSave.state.teams.find((team) => team.id === opponentTeamId) || null;
+  if (!opponentTeam) {
+    return null;
+  }
+
+  return {
+    gameId: completedGame.gameId,
+    season: completedGame.season,
+    week: completedGame.week,
+    leagueLevel: fallbackGame?.leagueLevel || selectedTeam.leagueLevel,
+    homeTeamId: completedGame.homeTeamId,
+    awayTeamId: completedGame.awayTeamId,
+    status: 'completed',
+    played: true,
+    homeScore: completedGame.homeScore,
+    awayScore: completedGame.awayScore,
+    resultSummary: completedGame.summaryText,
+    opponentTeamId,
+    opponentTeamName: opponentTeam.name,
+    isHomeGame: completedGame.homeTeamId === selectedTeam.id,
+    opponentLeagueLevel: opponentTeam.leagueLevel,
+    opponentProjectedStanding: getStandingForTeam(careerSave, opponentTeam.id)?.rank ?? null,
+    opponentRosterStrength: opponentTeam.teamOverallRating ?? null,
+    opponentPrestige: opponentTeam.coach.prestige ?? null,
+    previewNote: `Week ${completedGame.week}: ${selectedTeam.name} completed its scheduled game against ${opponentTeam.name}.`,
+  };
 }
 
 function getStandingForTeam(careerSave: CareerSave, teamId: string): LeagueStandingRow | null {
@@ -108,7 +182,8 @@ export function getPrimaryLeagueScheduleForWeek(
   }
 
   const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
-  const selectedUpcomingGame = careerSave.state.weeklyContext?.upcomingGame;
+  const selectedGameResolution = resolveCurrentSelectedTeamGameForWeek(careerSave, week);
+  const selectedUpcomingGame = selectedGameResolution.ok ? selectedGameResolution.game : null;
   const games: ScheduledGame[] = [];
   const usedTeamIds = new Set<string>();
 
@@ -179,7 +254,7 @@ export function getUpcomingOpponentForWeek(careerSave: CareerSave, week = career
     opponentProjectedStanding: standing?.rank ?? null,
     opponentRosterStrength: opponent.teamOverallRating ?? null,
     opponentPrestige: opponent.coach.prestige ?? null,
-    previewNote: `Week ${week}: Your team is scheduled to face ${opponent.name}. Full match simulation will be connected later.`,
+    previewNote: `Week ${week}: Your team is scheduled to face ${opponent.name}.`,
   };
 }
 
@@ -187,96 +262,95 @@ export function getCurrentSelectedTeamGameForWeek(
   careerSave: CareerSave,
   week = careerSave.state.week,
 ): UpcomingGameContext | null {
+  return resolveCurrentSelectedTeamGameForWeek(careerSave, week).game;
+}
+
+export function resolveCurrentSelectedTeamGameForWeek(
+  careerSave: CareerSave,
+  week = careerSave.state.week,
+): SelectedTeamGameResolution {
   const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
   if (!selectedTeam) {
-    return null;
+    return {
+      ok: false,
+      season: careerSave.state.season,
+      week,
+      selectedTeamId: null,
+      game: null,
+      completedGame: null,
+      source: null,
+      errorMessage: 'The selected team could not be found in this career save.',
+    };
   }
 
   const persistedUpcomingGame = careerSave.state.weeklyContext?.upcomingGame;
   const derivedUpcomingGame = getUpcomingOpponentForWeek(careerSave, week);
-  const resolvedUpcomingGame = isUpcomingGameForSelectedTeam(careerSave, persistedUpcomingGame, week)
-    && (!derivedUpcomingGame
-      || (
-        persistedUpcomingGame.opponentTeamId === derivedUpcomingGame.opponentTeamId
-        && persistedUpcomingGame.isHomeGame === derivedUpcomingGame.isHomeGame
-      ))
+  const validPersistedUpcomingGame = isUpcomingGameForSelectedTeam(careerSave, persistedUpcomingGame, week)
     ? persistedUpcomingGame
-    : derivedUpcomingGame;
+    : null;
   const completedResult = getCompletedGameResultForWeek(careerSave, week);
 
-  if (!resolvedUpcomingGame && !completedResult) {
-    return null;
+  let resolvedUpcomingGame = validPersistedUpcomingGame;
+  let source: SelectedTeamGameResolution['source'] = validPersistedUpcomingGame ? 'weeklyContext' : null;
+
+  if (
+    derivedUpcomingGame
+    && (
+      !resolvedUpcomingGame
+      || !isSameSelectedTeamGame(resolvedUpcomingGame, derivedUpcomingGame)
+    )
+  ) {
+    resolvedUpcomingGame = derivedUpcomingGame;
+    source = 'derived';
   }
 
-  if (!resolvedUpcomingGame && completedResult) {
-    const opponentTeamId = completedResult.homeTeamId === selectedTeam.id ? completedResult.awayTeamId : completedResult.homeTeamId;
-    const opponentTeam = careerSave.state.teams.find((team) => team.id === opponentTeamId) || null;
+  if (completedResult) {
+    const completedGameContext = buildCompletedGameContext(careerSave, selectedTeam, completedResult, resolvedUpcomingGame);
+    if (!completedGameContext) {
+      return {
+        ok: false,
+        season: careerSave.state.season,
+        week,
+        selectedTeamId: selectedTeam.id,
+        game: null,
+        completedGame: completedResult,
+        source: null,
+        errorMessage: 'A completed selected-team game exists, but its opponent could not be resolved.',
+      };
+    }
+
     return {
-      gameId: completedResult.gameId,
-      season: completedResult.season,
-      week: completedResult.week,
-      leagueLevel: selectedTeam.leagueLevel,
-      homeTeamId: completedResult.homeTeamId,
-      awayTeamId: completedResult.awayTeamId,
-      status: 'completed',
-      played: true,
-      homeScore: completedResult.homeScore,
-      awayScore: completedResult.awayScore,
-      resultSummary: completedResult.summaryText,
-      opponentTeamId,
-      opponentTeamName: opponentTeam?.name || 'Unknown Opponent',
-      isHomeGame: completedResult.homeTeamId === selectedTeam.id,
-      opponentLeagueLevel: opponentTeam?.leagueLevel || selectedTeam.leagueLevel,
-      opponentProjectedStanding: getStandingForTeam(careerSave, opponentTeamId)?.rank ?? null,
-      opponentRosterStrength: opponentTeam?.teamOverallRating ?? null,
-      opponentPrestige: opponentTeam?.coach.prestige ?? null,
-      previewNote: `Week ${week}: ${selectedTeam.name} completed its scheduled game.`,
+      ok: true,
+      season: careerSave.state.season,
+      week,
+      selectedTeamId: selectedTeam.id,
+      game: completedGameContext,
+      completedGame: completedResult,
+      source: 'completed',
     };
   }
 
-  if (!completedResult) {
-    return resolvedUpcomingGame;
-  }
-
-  const involvesSelectedTeam = completedResult.homeTeamId === selectedTeam.id || completedResult.awayTeamId === selectedTeam.id;
-  if (!involvesSelectedTeam) {
-    return resolvedUpcomingGame;
-  }
-
-  const completedOpponentTeamId = completedResult.homeTeamId === selectedTeam.id ? completedResult.awayTeamId : completedResult.homeTeamId;
-  if (resolvedUpcomingGame.opponentTeamId !== completedOpponentTeamId) {
-    const opponentTeam = careerSave.state.teams.find((team) => team.id === completedOpponentTeamId) || null;
+  if (resolvedUpcomingGame) {
     return {
-      gameId: completedResult.gameId,
-      season: completedResult.season,
-      week: completedResult.week,
-      leagueLevel: selectedTeam.leagueLevel,
-      homeTeamId: completedResult.homeTeamId,
-      awayTeamId: completedResult.awayTeamId,
-      status: 'completed',
-      played: true,
-      homeScore: completedResult.homeScore,
-      awayScore: completedResult.awayScore,
-      resultSummary: completedResult.summaryText,
-      opponentTeamId: completedOpponentTeamId,
-      opponentTeamName: opponentTeam?.name || 'Unknown Opponent',
-      isHomeGame: completedResult.homeTeamId === selectedTeam.id,
-      opponentLeagueLevel: opponentTeam?.leagueLevel || selectedTeam.leagueLevel,
-      opponentProjectedStanding: getStandingForTeam(careerSave, completedOpponentTeamId)?.rank ?? null,
-      opponentRosterStrength: opponentTeam?.teamOverallRating ?? null,
-      opponentPrestige: opponentTeam?.coach.prestige ?? null,
-      previewNote: `Week ${week}: ${selectedTeam.name} completed its scheduled game.`,
+      ok: true,
+      season: careerSave.state.season,
+      week,
+      selectedTeamId: selectedTeam.id,
+      game: resolvedUpcomingGame,
+      completedGame: null,
+      source,
     };
   }
 
   return {
-    ...resolvedUpcomingGame,
-    gameId: completedResult.gameId,
-    status: 'completed',
-    played: true,
-    homeScore: completedResult.homeScore,
-    awayScore: completedResult.awayScore,
-    resultSummary: completedResult.summaryText,
+    ok: false,
+    season: careerSave.state.season,
+    week,
+    selectedTeamId: selectedTeam.id,
+    game: null,
+    completedGame: null,
+    source: null,
+    errorMessage: `No selected-team game could be resolved for Season ${careerSave.state.season}, Week ${week}, Team ${selectedTeam.id}.`,
   };
 }
 
@@ -298,7 +372,7 @@ export function getCompletedGameResultForWeek(
 
 export function getScheduledGamePreview(
   careerSave: CareerSave,
-  upcomingGame = careerSave.state.weeklyContext?.upcomingGame || getUpcomingOpponentForWeek(careerSave, careerSave.state.week),
+  upcomingGame = getCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week),
 ): ScheduledGamePreview | null {
   const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
   if (!selectedTeam || !upcomingGame) {
@@ -333,27 +407,27 @@ export function getScheduledGamePreview(
         : `${selectedTeam.name} is preparing for a ${upcomingGame.isHomeGame ? 'home' : 'road'} game against ${upcomingGame.opponentTeamName}.`,
       completedResult
         ? 'This preview now reflects the saved native quick-simulation result for the current week.'
-        : 'Full matchup simulation details will be added later. Current preview is based on saved roster and weekly context only.',
+        : 'Current preview is based on the resolved selected-team game, saved roster, and live weekly state.',
     ],
     keyPlayerSpotlight: spotlightPlayer
       ? [
-        `${spotlightPlayer.name} leads the placeholder opponent spotlight at ${spotlightPlayer.overallRating} OVR.`,
-        `Detailed scouting and player-specific simulation context will be added later.`,
+        `${spotlightPlayer.name} leads the opponent spotlight at ${spotlightPlayer.overallRating} OVR.`,
+        `Detailed scouting detail will expand as discovery and assignment systems mature.`,
       ]
-      : ['Opponent player spotlight will become available once deeper scouting and simulation data are connected later.'],
+      : ['Opponent player spotlight is not available for this matchup yet.'],
     tacticalNotes: [
       `Opponent team strength is currently estimated at ${upcomingGame.opponentRosterStrength ?? 'an unavailable'} overall level.`,
-      `Tactical simulation notes will be expanded later. For now, this shell confirms the scheduled opponent and saved rotation context.`,
+      `Tactical notes are built from the resolved scheduled game, saved roster context, and current weekly state.`,
     ],
     stakes: [
       `This game is part of Week ${upcomingGame.week} in the ${upcomingGame.leagueLevel} league flow.`,
       completedResult
-        ? 'The current week game result is saved, but standings updates remain disconnected in this pass.'
-        : 'Standings impact and performance stakes will activate after real game results are connected later.',
+        ? 'The current week result is saved and available for recap, standings, and weekly advancement.'
+        : 'Complete the scheduled game to unlock recap, league results, and week advancement.',
     ],
     history: [
-      `Previous meeting and rivalry history are not connected yet for ${selectedTeam.name} and ${upcomingGame.opponentTeamName}.`,
-      'Historical matchup details will be added later.',
+      `Previous meeting and rivalry history are not tracked yet for ${selectedTeam.name} and ${upcomingGame.opponentTeamName}.`,
+      'Historical matchup detail is still an alpha placeholder.',
     ],
   };
 }

@@ -3,7 +3,7 @@ import type { MatchupComparisonRow, MatchupComparisonSummary, MatchupTeamSnapsho
 import type { Team } from '../models/Team';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import { getBenchLineup, getStartingLineup } from './lineupEngine';
-import { getScheduledGamePreview } from './scheduleEngine';
+import { getScheduledGamePreview, resolveCurrentSelectedTeamGameForWeek } from './scheduleEngine';
 import { autoSetBestRotation, getRotationSchemeFit, validateRotation } from './rotationEngine';
 import { resolveTeamRatings, calculatePlayerGroupStrength } from './teamRatingsEngine';
 import { getRotationReadiness } from './weeklySimulationEngine';
@@ -197,7 +197,7 @@ export function getMatchupComparison(careerSave: CareerSave): MatchupComparisonS
     return null;
   }
 
-  const upcomingGame = careerSave.state.weeklyContext?.upcomingGame;
+  const upcomingGame = resolveCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week).game;
   const opponentTeam = careerSave.state.teams.find((team) => team.id === upcomingGame?.opponentTeamId) || null;
   if (!opponentTeam) {
     return null;

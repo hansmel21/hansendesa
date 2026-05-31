@@ -6,6 +6,7 @@ import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import { clampNumber } from '../utils/math';
 import { stableInt } from '../utils/random';
 import { getPlayerDefensiveSchemeFit, getPlayerOffensiveSchemeFit } from './rotationEngine';
+import { getDiscoveredRecruits } from './playerDiscoveryEngine';
 import { canScoutRecruitThisWeek, getScoutingProgressLabel } from './scoutingProgressionEngine';
 
 export type RecruitingEnvironmentLabel = 'Weak' | 'Average' | 'Good' | 'Excellent';
@@ -520,7 +521,7 @@ export function buildRecruitingHub(
   const sort = options.sort || 'interest';
   const needs = getTeamRosterNeeds(careerSave);
   const depth = getPositionDepth(careerSave);
-  const recruitPool = careerSave.state.recruitingState?.recruitPool || [];
+  const recruitPool = getDiscoveredRecruits(careerSave);
   const recruitViews = recruitPool.map((recruit) => buildRecruitViewModel(careerSave, recruit, needs, depth));
   const filtered = sortRecruits(recruitViews.filter((recruit) => matchesFilter(recruit, filter)), sort);
 
@@ -530,8 +531,8 @@ export function buildRecruitingHub(
     week: careerSave.state.week,
     recruitingEnvironment: getRecruitingEnvironmentLabel(careerSave),
     overviewNote: recruitPool.length
-      ? 'This recruit pool is deterministic and persisted with the active career save. Signing is still not connected.'
-      : 'No recruit pool has been generated yet for this save.',
+      ? 'Discovered players are persisted with the active career and feed the board, pursuit, and offer flow.'
+      : 'No discovered players are available yet. Hire a scout and run an assignment for a few weeks.',
     needs,
     recruits: filtered,
     placeholderActions: buildRecruitingPlaceholderActions(careerSave),

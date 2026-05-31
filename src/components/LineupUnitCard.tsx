@@ -41,10 +41,10 @@ export default function LineupUnitCard({ unit }: LineupUnitCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 16,
     gap: 12,
   },
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 15,
     fontWeight: '800',
   },
@@ -74,17 +74,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
   },
   badgeValue: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 20,
     fontWeight: '900',
   },
   badgeLabel: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -92,13 +92,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   note: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
     fontWeight: '700',
   },
   formNote: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     lineHeight: 18,
   },

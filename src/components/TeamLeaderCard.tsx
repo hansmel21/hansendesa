@@ -32,10 +32,10 @@ export default function TeamLeaderCard({ leader, onPress }: TeamLeaderCardProps)
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     padding: 14,
     gap: 8,
   },
@@ -53,24 +53,24 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   label: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   playerName: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
   value: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 13,
     fontWeight: '800',
   },
   note: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

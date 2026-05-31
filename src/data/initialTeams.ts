@@ -21,7 +21,7 @@ function toTeamId(teamName: string): string {
 
 const TEAM_COLOR_OVERRIDES: Record<string, { primaryColor: string; secondaryColor: string }> = {
   Barcelona: { primaryColor: '#A50044', secondaryColor: '#004D98' },
-  'Real Madrid': { primaryColor: '#FFFFFF', secondaryColor: '#D4AF37' },
+  'Real Madrid': { primaryColor: '#F5F5F7', secondaryColor: '#D4AF37' },
   'Valencia Basket': { primaryColor: '#F97316', secondaryColor: '#111827' },
   Baskonia: { primaryColor: '#C62828', secondaryColor: '#1E3A8A' },
 };

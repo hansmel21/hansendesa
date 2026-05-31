@@ -107,7 +107,7 @@ export default function LineupAnalysisScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   shell: {
     paddingHorizontal: 20,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bullet: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -135,15 +135,15 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
+    backgroundColor: 'rgba(231,106,51,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
+    borderColor: 'rgba(231,106,51,0.28)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   noticeText: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,

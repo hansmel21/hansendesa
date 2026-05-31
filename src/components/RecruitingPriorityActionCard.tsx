@@ -31,7 +31,7 @@ export default function RecruitingPriorityActionCard({
 
 const styles = StyleSheet.create({
   item: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },

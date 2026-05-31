@@ -95,22 +95,22 @@ export default function TeamRosterScreen({
         rightContent={<StatusPill label={selectedTeam?.rotation ? 'Rotation saved' : 'No rotation'} tone={selectedTeam?.rotation ? 'success' : 'warning'} />}
       />
 
-      <SectionCard title="Roster Overview" subtitle="Selected-team roster and rotation context.">
+      <SectionCard title="Roster Overview">
         <Text style={styles.meta}>Selected Team: {selectedTeam?.name || 'Unavailable'}</Text>
         <Text style={styles.meta}>League Level: {selectedTeam?.leagueLevel || 'Unavailable'}</Text>
         <Text style={styles.meta}>Rotation Status: {selectedTeam?.rotation ? 'Saved rotation found.' : 'No saved rotation yet.'}</Text>
       </SectionCard>
 
-      <SectionCard title="Primary Actions" subtitle="Keep the main team-management actions together.">
+      <SectionCard title="Primary Actions">
         <ActionGrid>
-          <ActionTile title="Manage Rotation" subtitle="Open the native rotation manager." onPress={onManageRotation} disabled={!selectedTeam?.roster?.length} />
-          <ActionTile title="Team Stats" subtitle="Season totals and simple averages." onPress={onOpenTeamStats} disabled={!selectedTeam?.roster?.length} />
-          <ActionTile title="Lineup Analysis" subtitle="Review saved rotation strength." onPress={onOpenLineupAnalysis} disabled={!selectedTeam?.rotation} />
-          <ActionTile title="Development Preview" subtitle="Descriptive growth outlook only." onPress={onOpenDevelopmentPreview} disabled={!selectedTeam?.roster?.length} />
+          <ActionTile title="Manage Rotation" onPress={onManageRotation} disabled={!selectedTeam?.roster?.length} />
+          <ActionTile title="Team Stats" onPress={onOpenTeamStats} disabled={!selectedTeam?.roster?.length} />
+          <ActionTile title="Lineup Analysis" onPress={onOpenLineupAnalysis} disabled={!selectedTeam?.rotation} />
+          <ActionTile title="Development Preview" onPress={onOpenDevelopmentPreview} disabled={!selectedTeam?.roster?.length} />
         </ActionGrid>
       </SectionCard>
 
-      <SectionCard title="Roster" subtitle="Starters appear first when a saved rotation exists.">
+      <SectionCard title="Roster">
         {!selectedTeam?.roster?.length ? (
           <Text style={styles.empty}>No roster is available for the selected team yet.</Text>
         ) : (
@@ -132,7 +132,7 @@ export default function TeamRosterScreen({
 
 const styles = StyleSheet.create({
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },

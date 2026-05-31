@@ -58,9 +58,9 @@ export default function WeeklyTimelineCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#0F1622',
+    backgroundColor: '#101013',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 14,
@@ -80,12 +80,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   weekLabel: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     fontWeight: '700',
   },
   headline: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -114,12 +114,12 @@ const styles = StyleSheet.create({
     color: '#FCA5A5',
   },
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },
   summary: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

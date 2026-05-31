@@ -36,27 +36,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   score: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     fontWeight: '800',
   },
   copy: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
   note: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 13,
     lineHeight: 20,
   },
   warning: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     lineHeight: 20,
   },

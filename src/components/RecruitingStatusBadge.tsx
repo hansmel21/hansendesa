@@ -17,9 +17,9 @@ function getPalette(label: RecruitReadinessLabel) {
   }
   if (label === 'High Priority Target') {
     return {
-      backgroundColor: 'rgba(245,166,35,0.14)',
-      borderColor: 'rgba(245,166,35,0.28)',
-      color: '#F5A623',
+      backgroundColor: 'rgba(231,106,51,0.14)',
+      borderColor: 'rgba(231,106,51,0.28)',
+      color: '#E76A33',
     };
   }
   if (label === 'Low Interest Risk' || label === 'Poor Team Fit') {
@@ -32,7 +32,7 @@ function getPalette(label: RecruitReadinessLabel) {
   return {
     backgroundColor: 'rgba(59,130,246,0.14)',
     borderColor: 'rgba(59,130,246,0.28)',
-    color: '#93C5FD',
+    color: '#E76A33',
   };
 }
 

@@ -1,20 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import ActionGrid from '../components/ActionGrid';
-import ActionTile from '../components/ActionTile';
+import AnimatedSegmentedTabs from '../components/AnimatedSegmentedTabs';
 import AppShell from '../components/AppShell';
-import PrimaryActionButton from '../components/PrimaryActionButton';
-import RecruitCard from '../components/RecruitCard';
-import RecruitingBoardUpdateCard from '../components/RecruitingBoardUpdateCard';
-import RecruitingNeedCard from '../components/RecruitingNeedCard';
-import ScreenHeader from '../components/ScreenHeader';
-import SectionCard from '../components/SectionCard';
-import StatusPill from '../components/StatusPill';
+import {
+  C,
+  ChoiceChips,
+  GhostButton,
+  MetricTile,
+  MicroLabel,
+  NavRow,
+  Pill,
+  PrimaryButton,
+  ReferenceCard,
+  ReferenceTopBar,
+  SectionTitle,
+} from '../components/RecruitingReference';
 import { getActiveRecruitingSummary } from '../engine/recruitingContactEngine';
-import { getDecisionResponseSummary } from '../engine/recruitingDecisionResponseEngine';
 import { getDecisionStageSummary } from '../engine/recruitingDecisionStageEngine';
-import { getOfferReviewSummary } from '../engine/recruitingOfferEngine';
 import { buildOfferQueueSummary } from '../engine/recruitingOfferQueueEngine';
 import {
   buildRecruitingHub,
@@ -27,6 +30,13 @@ import type { CareerSave } from '../models/CareerSave';
 interface RecruitingScreenProps {
   careerSave: CareerSave;
   onBackToDashboard: () => void;
+  onOpenDashboard: () => void;
+  onOpenTeam: () => void;
+  onOpenWeek: () => void;
+  onOpenLeague: () => void;
+  onOpenScouts: () => void;
+  onOpenAssignments: () => void;
+  onOpenDiscoveredPlayers: () => void;
   onOpenRecruitProfile: (recruitId: string) => void;
   onOpenRecruitingBoard: () => void;
   onOpenRecruitingPursuit: () => void;
@@ -36,33 +46,62 @@ interface RecruitingScreenProps {
   statusMessage?: string | null;
 }
 
-const FILTERS: Array<{ key: RecruitFilterKey; label: string }> = [
+const FILTER_OPTIONS: Array<{ key: RecruitFilterKey; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'guards', label: 'Guards' },
   { key: 'wings', label: 'Wings' },
   { key: 'bigs', label: 'Bigs' },
-  { key: 'highPotential', label: 'High Potential' },
-  { key: 'goodFit', label: 'Good Fit' },
+  { key: 'highPotential', label: 'High POT' },
+  { key: 'goodFit', label: 'High Fit' },
 ];
 
-const SORTS: Array<{ key: RecruitSortKey; label: string }> = [
+const SORT_OPTIONS: Array<{ key: RecruitSortKey; label: string }> = [
   { key: 'interest', label: 'Interest' },
   { key: 'fit', label: 'Fit' },
-  { key: 'estimatedOverall', label: 'Estimated OVR' },
-  { key: 'estimatedPotential', label: 'Estimated POT' },
+  { key: 'estimatedOverall', label: 'OVR' },
+  { key: 'estimatedPotential', label: 'POT' },
 ];
 
 const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'team', label: 'Team' },
   { key: 'week', label: 'Week' },
-  { key: 'recruiting', label: 'Recruiting' },
+  { key: 'recruiting', label: 'Scouting' },
   { key: 'league', label: 'League' },
 ];
+
+const PANEL_TABS = [
+  { key: 'hub' as const, label: 'Hub' },
+  { key: 'discovered' as const, label: 'Discovered' },
+];
+
+function getUpdateTone(count: number) {
+  if (count >= 4) return 'accent' as const;
+  if (count >= 2) return 'warn' as const;
+  return 'muted' as const;
+}
+
+function getReadinessTone(label: string) {
+  if (label.includes('Ready') || label.includes('Priority')) return 'accent' as const;
+  if (label.includes('Risk') || label.includes('Poor')) return 'danger' as const;
+  if (label.includes('Long-Term') || label.includes('Backup')) return 'muted' as const;
+  return 'warn' as const;
+}
+
+function getFitAccent(label: string) {
+  return label.toLowerCase().includes('high') || label.toLowerCase().includes('strong');
+}
 
 export default function RecruitingScreen({
   careerSave,
   onBackToDashboard,
+  onOpenDashboard,
+  onOpenTeam,
+  onOpenWeek,
+  onOpenLeague,
+  onOpenScouts,
+  onOpenAssignments,
+  onOpenDiscoveredPlayers,
   onOpenRecruitProfile,
   onOpenRecruitingBoard,
   onOpenRecruitingPursuit,
@@ -71,16 +110,31 @@ export default function RecruitingScreen({
   onOpenLegacyPrototype,
   statusMessage,
 }: RecruitingScreenProps) {
+  const [panel, setPanel] = useState<'hub' | 'discovered'>('hub');
   const [filter, setFilter] = useState<RecruitFilterKey>('all');
   const [sort, setSort] = useState<RecruitSortKey>('interest');
+
   const recruitingHub = useMemo(() => buildRecruitingHub(careerSave, { filter, sort }), [careerSave, filter, sort]);
   const readinessCounts = useMemo(() => getRecruitingBoardSummaryCounts(careerSave), [careerSave]);
   const activeRecruitingSummary = useMemo(() => getActiveRecruitingSummary(careerSave), [careerSave]);
   const offerQueueSummary = useMemo(() => buildOfferQueueSummary(careerSave), [careerSave]);
-  const offerSummary = useMemo(() => getOfferReviewSummary(careerSave), [careerSave]);
   const decisionStageSummary = useMemo(() => getDecisionStageSummary(careerSave), [careerSave]);
-  const decisionResponseSummary = useMemo(() => getDecisionResponseSummary(careerSave), [careerSave]);
-  const latestBoardUpdates = useMemo(() => getLatestRecruitingBoardUpdates(careerSave, 2), [careerSave]);
+  const latestBoardUpdates = useMemo(() => getLatestRecruitingBoardUpdates(careerSave, 3), [careerSave]);
+
+  if (!recruitingHub) {
+    return (
+      <AppShell statusMessage={statusMessage}>
+        <ReferenceTopBar title="Scouting" eyebrow="Hub" />
+        <ReferenceCard>
+          <Text style={styles.emptyText}>No selected team is available for the recruiting hub.</Text>
+        </ReferenceCard>
+      </AppShell>
+    );
+  }
+
+  const topRecruit = recruitingHub.recruits[0] || null;
+  const newDiscoveries = latestBoardUpdates.length;
+  const activeOffers = decisionStageSummary.offersNearDecisionCount + offerQueueSummary.totalQueued;
 
   return (
     <AppShell
@@ -88,220 +142,325 @@ export default function RecruitingScreen({
       bottomNavItems={bottomNavItems}
       currentBottomNavKey="recruiting"
       onBottomNavPress={(key) => {
-        if (key === 'dashboard') onBackToDashboard();
+        if (key === 'dashboard') onOpenDashboard();
+        if (key === 'team') onOpenTeam();
+        if (key === 'week') onOpenWeek();
+        if (key === 'recruiting') onBackToDashboard();
+        if (key === 'league') onOpenLeague();
       }}
     >
-      <ScreenHeader
-        eyebrow="Recruiting Hub"
-        title={recruitingHub?.teamName || 'Recruiting'}
-        subtitle={recruitingHub ? `Season ${recruitingHub.season} · Week ${recruitingHub.week}` : 'No selected team'}
-        rightContent={
-          recruitingHub ? <StatusPill label={recruitingHub.recruitingEnvironment} tone="accent" /> : undefined
-        }
+      <ReferenceTopBar
+        title="Scouting"
+        eyebrow={`${recruitingHub.teamName} · Season ${recruitingHub.season} · Week ${recruitingHub.week}`}
       />
 
-      {recruitingHub ? (
+      <AnimatedSegmentedTabs<'hub' | 'discovered'> tabs={PANEL_TABS} activeKey={panel} onChange={setPanel} style={styles.panelTabs} />
+
+      {panel === 'hub' ? (
         <>
-          <SectionCard title="Recruiting Overview" subtitle="Keep the high-level board state at the top.">
-            <View style={styles.summaryGrid}>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Watchlist</Text>
-                <Text style={styles.summaryValue}>{recruitingHub.watchlistCount}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Active Recruits</Text>
-                <Text style={styles.summaryValue}>{activeRecruitingSummary.activeRecruitCount}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Offer Queue</Text>
-                <Text style={styles.summaryValue}>{offerQueueSummary.totalQueued}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Near Decision</Text>
-                <Text style={styles.summaryValue}>{decisionStageSummary.offersNearDecisionCount}</Text>
-              </View>
-            </View>
-            <Text style={styles.note}>{recruitingHub.overviewNote}</Text>
-          </SectionCard>
+          <View style={styles.metricRow}>
+            <MetricTile value={recruitingHub.watchlistCount} label="Watchlist" />
+            <MetricTile value={activeRecruitingSummary.activeRecruitCount} label="Active" />
+            <MetricTile value={newDiscoveries} label="New This Wk" accent />
+          </View>
 
-          <SectionCard title="Team Needs" subtitle="Roster and rotation-driven recruiting needs.">
+          <SectionTitle>Manage</SectionTitle>
+          <ReferenceCard padded={false}>
+            <NavRow
+              title="Scouts"
+              sub={`${careerSave.state.recruitingAgents.length} hired · alpha scouting staff`}
+              status={careerSave.state.recruitingAgents.length ? 'Live' : 'Alpha'}
+              statusTone={careerSave.state.recruitingAgents.length ? 'success' : 'muted'}
+              onPress={onOpenScouts}
+            />
+            <NavRow
+              title="Assignments"
+              sub={`${careerSave.state.scoutingMissions.length} active · future discovery path`}
+              status={careerSave.state.scoutingMissions.length ? 'Active' : 'Open'}
+              statusTone={careerSave.state.scoutingMissions.length ? 'accent' : 'muted'}
+              onPress={onOpenAssignments}
+            />
+            <NavRow
+              title="Recruiting Board"
+              sub={`${readinessCounts.watchlistedCount} watched · ${readinessCounts.highPriorityTargetCount} priority`}
+              status={readinessCounts.highPriorityTargetCount ? `${readinessCounts.highPriorityTargetCount}` : '0'}
+              statusTone="warn"
+              onPress={onOpenRecruitingBoard}
+            />
+            <NavRow
+              title="Pursuit"
+              sub={`${activeRecruitingSummary.activeRecruitCount} live targets · ${activeRecruitingSummary.warmLeadsCount} warm`}
+              status={activeRecruitingSummary.warmLeadsCount ? 'Warm' : 'Idle'}
+              statusTone={activeRecruitingSummary.warmLeadsCount ? 'accent' : 'muted'}
+              onPress={onOpenRecruitingPursuit}
+              last
+            />
+          </ReferenceCard>
+
+          <SectionTitle>Pipeline</SectionTitle>
+          <ReferenceCard padded={false}>
+            <NavRow
+              title="Discovered Players"
+              sub={`${recruitingHub.recruits.length} prospects · ${newDiscoveries} fresh reports`}
+              status={newDiscoveries ? 'New' : 'Stable'}
+              statusTone={getUpdateTone(newDiscoveries)}
+              onPress={onOpenDiscoveredPlayers}
+            />
+            <NavRow
+              title="Offer Queue"
+              sub={`${offerQueueSummary.totalQueued} queued · ${offerQueueSummary.readyForOfferCount} ready`}
+              status={offerQueueSummary.readyForOfferCount ? 'Ready' : 'Prep'}
+              statusTone={offerQueueSummary.readyForOfferCount ? 'accent' : 'muted'}
+              onPress={onOpenOfferQueue}
+            />
+            <NavRow
+              title="Offers"
+              sub={`${activeOffers} active paths · ${decisionStageSummary.offersNearDecisionCount} close`}
+              status={decisionStageSummary.offersNearDecisionCount ? 'Close' : 'Track'}
+              statusTone={decisionStageSummary.offersNearDecisionCount ? 'warn' : 'muted'}
+              onPress={onOpenRecruitingOffers}
+              last
+            />
+          </ReferenceCard>
+
+          <SectionTitle>Latest Report</SectionTitle>
+          <ReferenceCard onPress={topRecruit ? () => onOpenRecruitProfile(topRecruit.recruitId) : undefined}>
+            {topRecruit ? (
+              <>
+                <View style={styles.reportHeader}>
+                  <View style={styles.countryBadge}>
+                    <Text style={styles.countryBadgeText}>{topRecruit.nationality.slice(0, 3).toUpperCase()}</Text>
+                  </View>
+                  <View style={styles.reportCopy}>
+                    <Text style={styles.reportName}>{topRecruit.name}</Text>
+                    <Text style={styles.reportSub}>
+                      {topRecruit.positionLabel} · Age {topRecruit.age} · {topRecruit.archetypeLabel}
+                    </Text>
+                  </View>
+                  <Pill label={topRecruit.fitLabel} tone={getFitAccent(topRecruit.fitLabel) ? 'accent' : 'muted'} />
+                </View>
+                <Text style={styles.reportBody}>
+                  {latestBoardUpdates[0]?.summaryText || topRecruit.fitReasons[0] || 'Initial report filed. Continue scouting to tighten the range and validate fit.'}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>No scouting report is available yet.</Text>
+            )}
+          </ReferenceCard>
+
+          <SectionTitle>Roster Need Read</SectionTitle>
+          <ReferenceCard>
             {recruitingHub.needs.length ? (
-              <View style={styles.stack}>
-                {recruitingHub.needs.map((need) => (
-                  <RecruitingNeedCard key={need.id} need={need} />
-                ))}
-              </View>
+              recruitingHub.needs.slice(0, 3).map((need) => (
+                <View key={need.id} style={styles.needRow}>
+                  <View style={styles.needCopy}>
+                    <Text style={styles.needTitle}>{need.title}</Text>
+                    <Text style={styles.needReason}>{need.reason}</Text>
+                  </View>
+                  <Pill label={need.priority} tone={need.priority === 'High' ? 'warn' : need.priority === 'Medium' ? 'accent' : 'muted'} />
+                </View>
+              ))
             ) : (
-              <Text style={styles.emptyText}>No strong recruiting need stands out yet.</Text>
+              <Text style={styles.emptyText}>No major roster pressure points stand out right now.</Text>
             )}
-          </SectionCard>
+          </ReferenceCard>
 
-          <SectionCard title="Primary Recruiting Actions" subtitle="Move through board, pursuit, queue, and offers from one place.">
-            <ActionGrid>
-              <ActionTile title="Recruiting Board" subtitle={`${readinessCounts.watchlistedCount} watchlisted`} onPress={onOpenRecruitingBoard} />
-              <ActionTile title="Recruiting Pursuit" subtitle={`${activeRecruitingSummary.activeRecruitCount} active targets`} onPress={onOpenRecruitingPursuit} />
-              <ActionTile title="Offer Queue" subtitle={`${offerQueueSummary.totalQueued} planned offers`} onPress={onOpenOfferQueue} />
-              <ActionTile title="Recruiting Offers" subtitle={`${offerSummary.sentCount + offerSummary.underReviewCount} sent / under review`} onPress={onOpenRecruitingOffers} />
-            </ActionGrid>
-          </SectionCard>
-
-          <SectionCard title="Board Updates" subtitle="Quick weekly recruiting movement.">
-            {latestBoardUpdates.length ? (
-              <View style={styles.stack}>
-                {latestBoardUpdates.map((update) => (
-                  <RecruitingBoardUpdateCard key={update.id} update={update} />
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.emptyText}>No recruiting board updates have been generated yet.</Text>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Recruit Pool Controls" subtitle="Keep filters and sorting above the pool.">
-            <Text style={styles.controlLabel}>Filter</Text>
-            <View style={styles.chipRow}>
-              {FILTERS.map((entry) => (
-                <Pressable
-                  key={entry.key}
-                  accessibilityRole="button"
-                  onPress={() => setFilter(entry.key)}
-                  style={[styles.chip, filter === entry.key ? styles.chipActive : null]}
-                >
-                  <Text style={[styles.chipText, filter === entry.key ? styles.chipTextActive : null]}>{entry.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.controlLabel}>Sort</Text>
-            <View style={styles.chipRow}>
-              {SORTS.map((entry) => (
-                <Pressable
-                  key={entry.key}
-                  accessibilityRole="button"
-                  onPress={() => setSort(entry.key)}
-                  style={[styles.chip, sort === entry.key ? styles.chipActive : null]}
-                >
-                  <Text style={[styles.chipText, sort === entry.key ? styles.chipTextActive : null]}>{entry.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </SectionCard>
-
-          <SectionCard title="Recruit Pool" subtitle="Tap a recruit to open the native prospect profile.">
-            {recruitingHub.recruits.length ? (
-              <View style={styles.stack}>
-                {recruitingHub.recruits.map((recruit) => (
-                  <RecruitCard key={recruit.recruitId} recruit={recruit} onPress={() => onOpenRecruitProfile(recruit.recruitId)} />
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.emptyText}>No recruits match the current filter.</Text>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Recruiting Signals" subtitle="Offer and decision layers stay visible without flooding the screen.">
-            <View style={styles.summaryGrid}>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Prepared</Text>
-                <Text style={styles.summaryValue}>{offerSummary.preparedCount}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Need Follow-Up</Text>
-                <Text style={styles.summaryValue}>{offerSummary.needsFollowUpCount}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Very Close</Text>
-                <Text style={styles.summaryValue}>{decisionResponseSummary.veryCloseOffersCount}</Text>
-              </View>
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryLabel}>Reassurance</Text>
-                <Text style={styles.summaryValue}>{decisionResponseSummary.offersNeedingReassuranceCount}</Text>
-              </View>
-            </View>
-          </SectionCard>
-
-          <SectionCard title="System Actions" subtitle="Fallback and high-level navigation.">
-            <ActionGrid>
-              <ActionTile title="Back To Dashboard" subtitle="Return to the main career hub." onPress={onBackToDashboard} />
-              <ActionTile title="Open Legacy Prototype" subtitle="Open the WebView fallback." onPress={onOpenLegacyPrototype} />
-            </ActionGrid>
-          </SectionCard>
+          <View style={styles.actionStack}>
+            <PrimaryButton label="Review Recruiting Board" sub="Priority, readiness, and comparison" onPress={onOpenRecruitingBoard} />
+            <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+          </View>
         </>
       ) : (
-        <SectionCard title="Recruiting Hub">
-          <Text style={styles.emptyText}>No selected team is available for this recruiting view.</Text>
-        </SectionCard>
+        <>
+          <SectionTitle>Filter</SectionTitle>
+          <ChoiceChips
+            options={FILTER_OPTIONS.map((entry) => entry.label)}
+            value={FILTER_OPTIONS.find((entry) => entry.key === filter)?.label || 'All'}
+            onChange={(label) => {
+              const next = FILTER_OPTIONS.find((entry) => entry.label === label);
+              if (next) setFilter(next.key);
+            }}
+          />
+
+          <SectionTitle>Sort</SectionTitle>
+          <ChoiceChips
+            options={SORT_OPTIONS.map((entry) => entry.label)}
+            value={SORT_OPTIONS.find((entry) => entry.key === sort)?.label || 'Interest'}
+            onChange={(label) => {
+              const next = SORT_OPTIONS.find((entry) => entry.label === label);
+              if (next) setSort(next.key);
+            }}
+          />
+
+          <SectionTitle>Discovered Players</SectionTitle>
+          <View style={styles.listStack}>
+            {recruitingHub.recruits.length ? (
+              recruitingHub.recruits.map((recruit) => (
+                <ReferenceCard key={recruit.recruitId} onPress={() => onOpenRecruitProfile(recruit.recruitId)}>
+                  <View style={styles.discoveredHeader}>
+                    <View style={styles.smallCountryBadge}>
+                      <Text style={styles.smallCountryBadgeText}>{recruit.nationality.slice(0, 3).toUpperCase()}</Text>
+                    </View>
+                    <View style={styles.reportCopy}>
+                      <View style={styles.nameRow}>
+                        <Text style={styles.reportName}>{recruit.name}</Text>
+                        {recruit.scoutedThisWeek ? <Pill label="New" tone="accent" /> : null}
+                      </View>
+                      <Text style={styles.reportSub}>
+                        {recruit.positionLabel} · Age {recruit.age} · {recruit.archetypeLabel}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.microGrid}>
+                    <MicroLabel label="OVR" value={recruit.estimatedOverallRange} />
+                    <MicroLabel label="POT" value={recruit.estimatedPotentialRange} />
+                    <MicroLabel label="Conf." value={recruit.confidenceLabel} />
+                    <MicroLabel label="Fit" value={recruit.fitLabel} accent={getFitAccent(recruit.fitLabel)} />
+                  </View>
+                  <View style={styles.recruitFooter}>
+                    <Pill label={recruit.priorityRecommendation} tone={getReadinessTone(recruit.priorityRecommendation)} />
+                    <Text style={styles.footerHint}>{recruit.scoutingProgressLabel}</Text>
+                  </View>
+                </ReferenceCard>
+              ))
+            ) : (
+              <ReferenceCard>
+                <Text style={styles.emptyText}>No recruits match the current filter.</Text>
+              </ReferenceCard>
+            )}
+          </View>
+        </>
       )}
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  summaryGrid: {
-    gap: 10,
+  pressed: {
+    opacity: 0.88,
   },
-  summaryBox: {
-    backgroundColor: '#141C2B',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    padding: 12,
-    gap: 3,
+  panelTabs: {
+    marginBottom: 6,
   },
-  summaryLabel: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  summaryValue: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  stack: {
-    gap: 12,
-  },
-  note: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  emptyText: {
-    color: 'rgba(255,255,255,0.62)',
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  controlLabel: {
-    color: '#F5A623',
-    fontSize: 12,
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  chipRow: {
+  metricRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#141B27',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+  reportHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  chipActive: {
-    backgroundColor: 'rgba(245,166,35,0.14)',
-    borderColor: 'rgba(245,166,35,0.28)',
+  reportCopy: {
+    flex: 1,
+    gap: 2,
   },
-  chipText: {
-    color: '#CBD5E1',
+  countryBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg3,
+  },
+  countryBadgeText: {
+    color: C.text1,
+    fontFamily: 'monospace',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  smallCountryBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.bg3,
+  },
+  smallCountryBadgeText: {
+    color: C.text1,
+    fontFamily: 'monospace',
     fontSize: 11,
     fontWeight: '700',
   },
-  chipTextActive: {
-    color: '#F5A623',
+  reportName: {
+    color: C.text0,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  reportSub: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  reportBody: {
+    marginTop: 12,
+    color: C.text1,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  needRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 7,
+  },
+  needCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  needTitle: {
+    color: C.text0,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  needReason: {
+    color: C.text2,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  actionStack: {
+    gap: 10,
+  },
+  listStack: {
+    gap: 10,
+  },
+  discoveredHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  microGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: C.line,
+  },
+  recruitFooter: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  footerHint: {
+    flex: 1,
+    textAlign: 'right',
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+  },
+  emptyText: {
+    color: C.text1,
+    fontSize: 13,
+    lineHeight: 20,
   },
 });

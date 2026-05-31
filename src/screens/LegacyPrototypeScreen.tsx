@@ -11,7 +11,7 @@ interface LegacyPrototypeScreenProps {
 function LoadingView() {
   return (
     <View style={styles.loading}>
-      <ActivityIndicator size="large" color="#F5A623" />
+      <ActivityIndicator size="large" color="#E76A33" />
       <Text style={styles.loadingText}>Loading Liga Endesa Manager...</Text>
     </View>
   );
@@ -42,21 +42,21 @@ export default function LegacyPrototypeScreen({ onBack }: LegacyPrototypeScreenP
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
     gap: 12,
   },
   loadingText: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   backLabel: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.2,

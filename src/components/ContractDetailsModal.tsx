@@ -81,11 +81,11 @@ const styles = StyleSheet.create({
   },
   sheet: {
     maxHeight: '88%',
-    backgroundColor: '#0D1520',
+    backgroundColor: '#101013',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     paddingTop: 18,
   },
   header: {
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 20,
     fontWeight: '900',
     flex: 1,
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   closeLabel: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -127,25 +127,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   detailValue: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 13,
     fontWeight: '800',
     flexShrink: 1,
     textAlign: 'right',
   },
   sectionTitle: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 13,
     fontWeight: '800',
     marginTop: 8,
   },
   bullet: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
   paragraph: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },

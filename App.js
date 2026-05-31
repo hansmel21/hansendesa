@@ -27,7 +27,7 @@ import {
 function NativeLoadingView() {
   return (
     <View style={styles.loading}>
-      <ActivityIndicator size="large" color="#F5A623" />
+      <ActivityIndicator size="large" color="#E76A33" />
       <Text style={styles.loadingText}>Loading Liga Endesa Manager...</Text>
     </View>
   );
@@ -49,6 +49,10 @@ function getTeamRosterScreen() {
   return require('./src/screens/TeamRosterScreen').default;
 }
 
+function getTeamHubScreen() {
+  return require('./src/screens/TeamHubScreen').default;
+}
+
 function getRotationScreen() {
   return require('./src/screens/RotationScreen').default;
 }
@@ -59,6 +63,10 @@ function getWeeklySummaryScreen() {
 
 function getScheduledGameDetailsScreen() {
   return require('./src/screens/ScheduledGameDetailsScreen').default;
+}
+
+function getSimulateGameScreen() {
+  return require('./src/screens/SimulateGameScreen').default;
 }
 
 function getGameHistoryScreen() {
@@ -95,6 +103,26 @@ function getDevelopmentPreviewScreen() {
 
 function getRecruitingScreen() {
   return require('./src/screens/RecruitingScreen').default;
+}
+
+function getLoadCareerScreen() {
+  return require('./src/screens/LoadCareerScreen').default;
+}
+
+function getSettingsScreen() {
+  return require('./src/screens/SettingsScreen').default;
+}
+
+function getScoutsScreen() {
+  return require('./src/screens/ScoutsScreen').default;
+}
+
+function getScoutAssignmentsScreen() {
+  return require('./src/screens/ScoutAssignmentsScreen').default;
+}
+
+function getDiscoveredPlayersScreen() {
+  return require('./src/screens/DiscoveredPlayersScreen').default;
 }
 
 function getRecruitProfileScreen() {
@@ -143,7 +171,7 @@ export default function App() {
   if (BOOT_PROBE_MODE) {
     return (
       <View style={styles.bootProbe}>
-        <StatusBar barStyle="light-content" backgroundColor="#07090F" />
+        <StatusBar barStyle="light-content" backgroundColor="#08080A" />
         <Text style={styles.bootProbeTitle}>Boot Probe OK</Text>
         <Text style={styles.bootProbeBody}>React Native mounted. The blank screen is in the app render path, not the native activity bootstrap.</Text>
       </View>
@@ -151,6 +179,8 @@ export default function App() {
   }
 
   const [screen, setScreen] = useState('menu');
+  const [backReturnScreen, setBackReturnScreen] = useState('dashboard');
+  const [teamHubTab, setTeamHubTab] = useState('roster');
   const [legacyReturnScreen, setLegacyReturnScreen] = useState('menu');
   const [menuStatusMessage, setMenuStatusMessage] = useState(null);
   const [contractStatusMessage, setContractStatusMessage] = useState(null);
@@ -203,6 +233,15 @@ export default function App() {
     setScreen('menu');
   }
 
+  function openScreenWithBack(nextScreen, returnScreen = screen) {
+    setBackReturnScreen(returnScreen || 'dashboard');
+    setScreen(nextScreen);
+  }
+
+  function returnToPreviousScreen(fallback = 'dashboard') {
+    setScreen(backReturnScreen || fallback);
+  }
+
   async function persistDraft(nextDraft, slotId, successMessage = null) {
     const nextStore = upsertDraftSlot(saveStore, slotId, {
       ...nextDraft,
@@ -243,6 +282,22 @@ export default function App() {
     setSelectedSlotId(nextCareerSave.metadata.slotId);
   }
 
+  async function openRecruitingScreen(targetScreen = 'recruiting') {
+    if (!careerSave) {
+      setCareerStatusMessage('No active career save is loaded.');
+      return;
+    }
+    const result = require('./src/engine/recruitGenerationEngine').ensureRecruitingPool(careerSave);
+    const openScreen = () => {
+      setCareerStatusMessage(result.didGenerate ? result.message : null);
+      setScreen(targetScreen);
+    };
+    if (result.didGenerate && result.nextCareerSave !== careerSave) {
+      await persistCareer(result.nextCareerSave, result.message);
+    }
+    openScreen();
+  }
+
   async function routeDraftToNextStep(nextDraft, preferredSlotId = null) {
     const slotId = preferredSlotId || selectedSlotId || getPreferredDraftSlotId(saveStore);
     const saved = await persistDraft(nextDraft, slotId);
@@ -264,41 +319,53 @@ export default function App() {
     setScreen('preferences');
   }
 
+  function openSaveSlot(slotId) {
+    const slot = saveStore.slots.find((entry) => entry.slotId === slotId) || null;
+    if (!slot) {
+      setMenuStatusMessage('The selected save slot could not be found.');
+      return;
+    }
+
+    if (slot.save) {
+      setCareerSave(slot.save);
+      setDraft(null);
+      setSelectedSlotId(slot.slotId);
+      setMenuStatusMessage(null);
+      setCareerStatusMessage(null);
+      setScreen('dashboard');
+      return;
+    }
+
+    if (slot.draft) {
+      setCareerSave(null);
+      setDraft(slot.draft);
+      setSelectedSlotId(slot.slotId);
+      setMenuStatusMessage(null);
+      if (slot.draft.contractOffers?.length || slot.draft.acceptedContractOfferId) {
+        setContractStatusMessage(
+          slot.draft.acceptedContractOfferId
+            ? 'Contract accepted. Career save creation and dashboard will be added next.'
+            : null,
+        );
+        setScreen('contractOffers');
+      } else if (slot.draft.preferredOffensiveScheme && slot.draft.preferredDefensiveScheme) {
+        void routeDraftToNextStep(slot.draft, slot.slotId);
+      } else {
+        setScreen('preferences');
+      }
+      return;
+    }
+
+    setMenuStatusMessage('That save slot is empty.');
+  }
+
   function openContinue() {
     const latestSlot = getLatestCareerSlot(saveStore);
     if (!latestSlot) {
       setMenuStatusMessage('No saved career found.');
       return;
     }
-    if (latestSlot.save) {
-      setCareerSave(latestSlot.save);
-      setDraft(null);
-      setSelectedSlotId(latestSlot.slotId);
-      setMenuStatusMessage(null);
-      setCareerStatusMessage(null);
-      setScreen('dashboard');
-      return;
-    }
-    if (latestSlot.draft) {
-      setCareerSave(null);
-      setDraft(latestSlot.draft);
-      setSelectedSlotId(latestSlot.slotId);
-      setMenuStatusMessage(null);
-      if (latestSlot.draft.contractOffers?.length || latestSlot.draft.acceptedContractOfferId) {
-        setContractStatusMessage(
-          latestSlot.draft.acceptedContractOfferId
-            ? 'Contract accepted. Career save creation and dashboard will be added next.'
-            : null,
-        );
-        setScreen('contractOffers');
-      } else if (latestSlot.draft.preferredOffensiveScheme && latestSlot.draft.preferredDefensiveScheme) {
-        void routeDraftToNextStep(latestSlot.draft, latestSlot.slotId);
-      } else {
-        setScreen('preferences');
-      }
-      return;
-    }
-    setMenuStatusMessage('No saved career found.');
+    openSaveSlot(latestSlot.slotId);
   }
 
   function getRecruitProfileBackLabel() {
@@ -332,10 +399,37 @@ export default function App() {
     setScreen('recruitingOfferDraft');
   }
 
+  async function continueFromPostGameRecap() {
+    if (!careerSave) {
+      setScreen('dashboard');
+      return;
+    }
+
+    const completedCurrentWeekGame = require('./src/engine/scheduleEngine').getCompletedGameResultForWeek(careerSave, careerSave.state.week);
+    const shouldAdvanceWeek = Boolean(completedCurrentWeekGame && completedCurrentWeekGame.gameId === selectedCompletedGameId);
+
+    if (!shouldAdvanceWeek) {
+      setCareerStatusMessage(null);
+      setScreen('dashboard');
+      return;
+    }
+
+    const result = getAdvanceWeek()(careerSave);
+    if (!result.ok || !result.nextCareerSave) {
+      setCareerStatusMessage(result.message);
+      setScreen('dashboard');
+      return;
+    }
+
+    await persistCareer(result.nextCareerSave, result.message);
+    setSelectedCompletedGameId(null);
+    setScreen('dashboard');
+  }
+
   if (isBootstrapping) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#07090F" />
+        <StatusBar barStyle="light-content" backgroundColor="#08080A" />
         <NativeLoadingView />
       </View>
     );
@@ -343,7 +437,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#07090F" />
+      <StatusBar barStyle="light-content" backgroundColor="#08080A" />
 
       {screen === 'legacy' ? (() => {
         const LegacyPrototypeScreen = getLegacyPrototypeScreen();
@@ -369,6 +463,14 @@ export default function App() {
             setCareerStatusMessage(null);
             setScreen('newCoach');
           }}
+          onOpenLoadCareer={() => {
+            setMenuStatusMessage(null);
+            setScreen('loadCareer');
+          }}
+          onOpenSettings={() => {
+            setMenuStatusMessage(null);
+            setScreen('settings');
+          }}
           onOpenLegacyPrototype={() => {
             setMenuStatusMessage(null);
             setLegacyReturnScreen('menu');
@@ -377,6 +479,25 @@ export default function App() {
           statusMessage={menuStatusMessage}
         />
       ) : null}
+
+      {screen === 'loadCareer' ? (() => {
+        const LoadCareerScreen = getLoadCareerScreen();
+        return (
+          <LoadCareerScreen
+            slots={saveStore.slots}
+            onBack={() => setScreen('menu')}
+            onOpenSlot={(slotId) => {
+              openSaveSlot(slotId);
+            }}
+            statusMessage={menuStatusMessage}
+          />
+        );
+      })() : null}
+
+      {screen === 'settings' ? (() => {
+        const SettingsScreen = getSettingsScreen();
+        return <SettingsScreen onBack={() => setScreen('menu')} statusMessage={menuStatusMessage} />;
+      })() : null}
 
       {screen === 'newCoach' ? (
         <NewCoachScreen
@@ -450,7 +571,7 @@ export default function App() {
             careerSave={careerSave}
             onOpenLeagueTable={() => {
               setCareerStatusMessage(null);
-              setScreen('leagueTable');
+              openScreenWithBack('leagueTable', 'dashboard');
             }}
             onOpenWeeklyRoundup={() => {
               const roundupTarget = require('./src/engine/weeklyRoundupEngine').getLatestCompletedRoundupTarget(careerSave);
@@ -460,28 +581,31 @@ export default function App() {
               }
               setSelectedRoundupTarget(roundupTarget);
               setCareerStatusMessage(null);
-              setScreen('weeklyRoundup');
+              openScreenWithBack('weeklyRoundup', 'dashboard');
             }}
             onOpenPostGameRecap={(gameId) => {
               setSelectedCompletedGameId(gameId);
               setCareerStatusMessage(null);
-              setScreen('postGameRecap');
+              openScreenWithBack('postGameRecap', 'dashboard');
             }}
             onOpenGameHistory={() => {
               setCareerStatusMessage(null);
-              setScreen('gameHistory');
+              openScreenWithBack('gameHistory', 'dashboard');
             }}
             onOpenTeamRoster={() => {
               setCareerStatusMessage(null);
+              setTeamHubTab('roster');
               setScreen('roster');
             }}
             onOpenRotation={() => {
               setCareerStatusMessage(null);
+              setTeamHubTab('rotation');
               setScreen('rotation');
             }}
             onOpenTeamStats={() => {
               setCareerStatusMessage(null);
-              setScreen('teamStats');
+              setTeamHubTab('stats');
+              setScreen('roster');
             }}
             onOpenLineupAnalysis={() => {
               setCareerStatusMessage(null);
@@ -489,7 +613,7 @@ export default function App() {
             }}
             onOpenDevelopmentPreview={() => {
               setCareerStatusMessage(null);
-              setScreen('developmentPreview');
+              openScreenWithBack('developmentPreview', 'dashboard');
             }}
             onOpenRecruiting={() => {
               const result = require('./src/engine/recruitGenerationEngine').ensureRecruitingPool(careerSave);
@@ -563,7 +687,11 @@ export default function App() {
             }}
             onOpenWeeklySummary={() => {
               setCareerStatusMessage(null);
-              setScreen('weekly');
+              openScreenWithBack('weekly', 'dashboard');
+            }}
+            onOpenScheduledGameDetails={() => {
+              setCareerStatusMessage(null);
+              setScreen('scheduledGame');
             }}
             onOpenPlayerProfile={(playerId) => {
               setSelectedPlayerId(playerId);
@@ -582,32 +710,51 @@ export default function App() {
       })() : null}
 
       {screen === 'roster' && careerSave ? (() => {
-        const TeamRosterScreen = getTeamRosterScreen();
+        const TeamHubScreen = getTeamHubScreen();
         return (
-          <TeamRosterScreen
+          <TeamHubScreen
             careerSave={careerSave}
+            initialTab={teamHubTab}
             onBackToDashboard={() => setScreen('dashboard')}
-            onManageRotation={() => {
-              setCareerStatusMessage(null);
-              setScreen('rotation');
-            }}
-            onOpenTeamStats={() => {
-              setCareerStatusMessage(null);
-              setScreen('teamStats');
-            }}
             onOpenPlayerProfile={(playerId) => {
               setSelectedPlayerId(playerId);
               setPlayerProfileReturnScreen('roster');
               setCareerStatusMessage(null);
               setScreen('playerProfile');
             }}
-            onOpenLineupAnalysis={() => {
+            onOpenWeeklySummary={() => {
               setCareerStatusMessage(null);
-              setScreen('lineupAnalysis');
+              openScreenWithBack('weekly', 'roster');
             }}
+            onOpenRecruiting={() => {
+              const result = require('./src/engine/recruitGenerationEngine').ensureRecruitingPool(careerSave);
+              const openScreen = () => {
+                setCareerStatusMessage(result.didGenerate ? result.message : null);
+                setScreen('recruiting');
+              };
+              if (result.didGenerate && result.nextCareerSave !== careerSave) {
+                void persistCareer(result.nextCareerSave, result.message).then(() => { openScreen(); });
+                return;
+              }
+              openScreen();
+            }}
+            onOpenLeagueTable={() => {
+              setCareerStatusMessage(null);
+              openScreenWithBack('leagueTable', 'roster');
+            }}
+            onCareerSaveChange={(nextCareerSave) => {
+              setCareerStatusMessage(null);
+              stageCareerSave(nextCareerSave);
+            }}
+            onSaveRotation={async (nextCareerSave) => persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
             onOpenDevelopmentPreview={() => {
               setCareerStatusMessage(null);
-              setScreen('developmentPreview');
+              openScreenWithBack('developmentPreview', 'roster');
+            }}
+            onOpenRotationManager={() => {
+              setCareerStatusMessage(null);
+              setTeamHubTab('rotation');
+              setScreen('rotationManager');
             }}
             statusMessage={careerStatusMessage}
           />
@@ -615,21 +762,35 @@ export default function App() {
       })() : null}
 
       {screen === 'teamStats' && careerSave ? (() => {
-        const TeamStatsScreen = getTeamStatsScreen();
+        const TeamHubScreen = getTeamHubScreen();
         return (
-          <TeamStatsScreen
+          <TeamHubScreen
             careerSave={careerSave}
-            onBackToDashboard={() => setScreen('dashboard')}
-            onBackToRoster={() => setScreen('roster')}
             onOpenPlayerProfile={(playerId) => {
               setSelectedPlayerId(playerId);
               setPlayerProfileReturnScreen('teamStats');
               setCareerStatusMessage(null);
               setScreen('playerProfile');
             }}
-            onOpenLegacyPrototype={() => {
-              setLegacyReturnScreen('teamStats');
-              setScreen('legacy');
+            initialTab="stats"
+            onBackToDashboard={() => setScreen('dashboard')}
+            onOpenWeeklySummary={() => {
+              setCareerStatusMessage(null);
+              openScreenWithBack('weekly', 'teamStats');
+            }}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
+            onOpenLeagueTable={() => openScreenWithBack('leagueTable', 'teamStats')}
+            onCareerSaveChange={(nextCareerSave) => {
+              setCareerStatusMessage(null);
+              stageCareerSave(nextCareerSave);
+            }}
+            onSaveRotation={async (nextCareerSave) => persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
+            onOpenDevelopmentPreview={() => openScreenWithBack('developmentPreview', 'teamStats')}
+            onOpenRotationManager={() => {
+              setTeamHubTab('stats');
+              setScreen('rotationManager');
             }}
             statusMessage={careerStatusMessage}
           />
@@ -676,8 +837,8 @@ export default function App() {
         return (
           <DevelopmentPreviewScreen
             careerSave={careerSave}
-            onBackToDashboard={() => setScreen('dashboard')}
-            onBackToRoster={() => setScreen('roster')}
+            onBackToDashboard={() => returnToPreviousScreen('dashboard')}
+            onBackToRoster={() => returnToPreviousScreen('roster')}
             onOpenPlayerProfile={(playerId) => {
               setSelectedPlayerId(playerId);
               setPlayerProfileReturnScreen('developmentPreview');
@@ -699,6 +860,22 @@ export default function App() {
           <RecruitingScreen
             careerSave={careerSave}
             onBackToDashboard={() => setScreen('dashboard')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => setScreen('roster')}
+            onOpenWeek={() => setScreen('weekly')}
+            onOpenLeague={() => openScreenWithBack('leagueTable', 'recruiting')}
+            onOpenScouts={() => {
+              setCareerStatusMessage(null);
+              setScreen('scouts');
+            }}
+            onOpenAssignments={() => {
+              setCareerStatusMessage(null);
+              setScreen('assignments');
+            }}
+            onOpenDiscoveredPlayers={() => {
+              setCareerStatusMessage(null);
+              setScreen('discoveredPlayers');
+            }}
             onOpenRecruitProfile={(recruitId) => {
               openRecruitProfile(recruitId, 'recruiting');
             }}
@@ -1041,24 +1218,120 @@ export default function App() {
       })() : null}
 
       {screen === 'lineupAnalysis' && careerSave ? (() => {
-        const LineupAnalysisScreen = getLineupAnalysisScreen();
+        const TeamHubScreen = getTeamHubScreen();
         return (
-          <LineupAnalysisScreen
+          <TeamHubScreen
             careerSave={careerSave}
+            initialTab="lineup"
             onBackToDashboard={() => setScreen('dashboard')}
-            onOpenTeamRoster={() => setScreen('roster')}
-            onOpenRotation={() => setScreen('rotation')}
-            onOpenTeamStats={() => setScreen('teamStats')}
-            onOpenLegacyPrototype={() => {
-              setLegacyReturnScreen('lineupAnalysis');
-              setScreen('legacy');
+            onOpenPlayerProfile={(playerId) => {
+              setSelectedPlayerId(playerId);
+              setPlayerProfileReturnScreen('lineupAnalysis');
+              setCareerStatusMessage(null);
+              setScreen('playerProfile');
+            }}
+            onOpenWeeklySummary={() => setScreen('weekly')}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
+            onOpenLeagueTable={() => openScreenWithBack('leagueTable', 'lineupAnalysis')}
+            onCareerSaveChange={(nextCareerSave) => {
+              setCareerStatusMessage(null);
+              stageCareerSave(nextCareerSave);
+            }}
+            onSaveRotation={async (nextCareerSave) => persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
+            onOpenDevelopmentPreview={() => setScreen('developmentPreview')}
+            onOpenRotationManager={() => setScreen('rotationManager')}
+            statusMessage={careerStatusMessage}
+          />
+        );
+      })() : null}
+
+      {screen === 'scouts' && careerSave ? (() => {
+        const ScoutsScreen = getScoutsScreen();
+        return (
+          <ScoutsScreen
+            careerSave={careerSave}
+            onBackToScouting={() => setScreen('recruiting')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => setScreen('roster')}
+            onOpenWeek={() => setScreen('weekly')}
+            onOpenLeague={() => openScreenWithBack('leagueTable', 'scouts')}
+            onHireScout={async (scoutId) => {
+              const result = require('./src/engine/scoutAssignmentEngine').hireScout(careerSave, scoutId);
+              if (!result.ok || !result.nextCareerSave) {
+                setCareerStatusMessage(result.message);
+                return;
+              }
+              await persistCareer(result.nextCareerSave, result.message);
             }}
             statusMessage={careerStatusMessage}
           />
         );
       })() : null}
 
+      {screen === 'assignments' && careerSave ? (() => {
+        const ScoutAssignmentsScreen = getScoutAssignmentsScreen();
+        return (
+          <ScoutAssignmentsScreen
+            careerSave={careerSave}
+            onBackToScouting={() => setScreen('recruiting')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => setScreen('roster')}
+            onOpenWeek={() => setScreen('weekly')}
+            onOpenLeague={() => openScreenWithBack('leagueTable', 'assignments')}
+            onCreateAssignment={async (scoutId, region, targetType) => {
+              const result = require('./src/engine/scoutAssignmentEngine').createScoutingAssignment(careerSave, scoutId, region, targetType);
+              if (!result.ok || !result.nextCareerSave) {
+                setCareerStatusMessage(result.message);
+                return;
+              }
+              await persistCareer(result.nextCareerSave, result.message);
+            }}
+            statusMessage={careerStatusMessage}
+          />
+        );
+      })() : null}
+
+      {screen === 'discoveredPlayers' && careerSave ? (() => {
+        const DiscoveredPlayersScreen = getDiscoveredPlayersScreen();
+        return (
+          <DiscoveredPlayersScreen
+            careerSave={careerSave}
+            onBackToScouting={() => setScreen('recruiting')}
+            onOpenRecruitProfile={(recruitId) => openRecruitProfile(recruitId, 'recruiting')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => setScreen('roster')}
+            onOpenWeek={() => setScreen('weekly')}
+            onOpenScouting={() => setScreen('recruiting')}
+            onOpenLeague={() => openScreenWithBack('leagueTable', 'discoveredPlayers')}
+            statusMessage={careerStatusMessage}
+          />
+        );
+      })() : null}
+
       {screen === 'rotation' && careerSave ? (() => {
+        const RotationScreen = getRotationScreen();
+        return (
+          <RotationScreen
+            careerSave={careerSave}
+            onBackToRoster={() => {
+              setTeamHubTab('rotation');
+              setScreen('roster');
+            }}
+            onBackToDashboard={() => setScreen('dashboard')}
+            onOpenLineupAnalysis={() => setScreen('lineupAnalysis')}
+            onCareerSaveChange={(nextCareerSave) => {
+              setCareerStatusMessage(null);
+              stageCareerSave(nextCareerSave);
+            }}
+            onSaveRotation={async (nextCareerSave) => persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
+            statusMessage={careerStatusMessage}
+          />
+        );
+      })() : null}
+
+      {screen === 'rotationManager' && careerSave ? (() => {
         const RotationScreen = getRotationScreen();
         return (
           <RotationScreen
@@ -1081,14 +1354,14 @@ export default function App() {
         return (
           <WeeklySummaryScreen
             careerSave={careerSave}
-            onBackToDashboard={() => setScreen('dashboard')}
+            onBackToDashboard={() => returnToPreviousScreen('dashboard')}
             onOpenGameHistory={() => {
               setCareerStatusMessage(null);
-              setScreen('gameHistory');
+              openScreenWithBack('gameHistory', 'weekly');
             }}
             onOpenLeagueTable={() => {
               setCareerStatusMessage(null);
-              setScreen('leagueTable');
+              openScreenWithBack('leagueTable', 'weekly');
             }}
             onOpenWeeklyRoundup={() => {
               const roundupTarget = require('./src/engine/weeklyRoundupEngine').getPreferredWeeklyRoundupTarget(careerSave);
@@ -1098,6 +1371,7 @@ export default function App() {
               }
               setSelectedRoundupTarget(roundupTarget);
               setCareerStatusMessage(null);
+              setBackReturnScreen('weekly');
               setScreen('weeklyRoundup');
             }}
             onOpenLatestRecap={() => {
@@ -1108,18 +1382,21 @@ export default function App() {
               }
               setSelectedCompletedGameId(latestCompletedGame.gameId);
               setCareerStatusMessage(null);
+              setBackReturnScreen('weekly');
               setScreen('postGameRecap');
             }}
             onOpenRecruitingBoard={() => {
               setCareerStatusMessage(null);
-              setScreen('recruitingBoard');
+              void openRecruitingScreen('recruiting');
             }}
             onOpenTeamRoster={() => {
               setCareerStatusMessage(null);
+              setTeamHubTab('roster');
               setScreen('roster');
             }}
             onOpenRotation={() => {
               setCareerStatusMessage(null);
+              setTeamHubTab('rotation');
               setScreen('rotation');
             }}
             onOpenScheduledGameDetails={() => {
@@ -1148,7 +1425,19 @@ export default function App() {
         return (
           <LeagueTableScreen
             careerSave={careerSave}
-            onBackToDashboard={() => setScreen('dashboard')}
+            onBackToDashboard={() => {
+              const target = backReturnScreen && backReturnScreen !== 'leagueTable' ? backReturnScreen : 'dashboard';
+              setScreen(target);
+            }}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => {
+              setTeamHubTab('roster');
+              setScreen('roster');
+            }}
+            onOpenWeek={() => openScreenWithBack('weekly', 'leagueTable')}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
             onOpenLatestRoundup={() => {
               const roundupTarget = require('./src/engine/weeklyRoundupEngine').getLatestCompletedRoundupTarget(careerSave);
               if (!roundupTarget) {
@@ -1157,7 +1446,12 @@ export default function App() {
               }
               setSelectedRoundupTarget(roundupTarget);
               setCareerStatusMessage(null);
+              setBackReturnScreen('leagueTable');
               setScreen('weeklyRoundup');
+            }}
+            onOpenGameHistory={() => {
+              setCareerStatusMessage(null);
+              openScreenWithBack('gameHistory', 'leagueTable');
             }}
             onOpenLegacyPrototype={() => {
               setLegacyReturnScreen('leagueTable');
@@ -1176,7 +1470,16 @@ export default function App() {
             target={selectedRoundupTarget}
             onBackToWeeklySummary={() => setScreen('weekly')}
             onBackToDashboard={() => setScreen('dashboard')}
-            onOpenLeagueTable={() => setScreen('leagueTable')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => {
+              setTeamHubTab('roster');
+              setScreen('roster');
+            }}
+            onOpenWeek={() => openScreenWithBack('weekly', 'weeklyRoundup')}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
+            onOpenLeagueTable={() => openScreenWithBack('leagueTable', 'weeklyRoundup')}
             onOpenSelectedRecap={(gameId) => {
               setSelectedCompletedGameId(gameId);
               setCareerStatusMessage(null);
@@ -1207,25 +1510,64 @@ export default function App() {
               setCareerStatusMessage(null);
               setScreen('postGameRecap');
             }}
-            onSimulateGame={async () => {
-              const result = getSimulateSimpleScheduledGame()(careerSave);
+            onAdvanceWeek={async () => {
+              const result = getAdvanceWeek()(careerSave);
               if (!result.ok || !result.nextCareerSave) {
                 setCareerStatusMessage(result.message);
                 return;
               }
               await persistCareer(result.nextCareerSave, result.message);
             }}
-            onUseProjectedGamePlan={async (gamePlan) => {
-              const nextCareerSave = updateCareerSaveSelectedGamePlan(careerSave, gamePlan);
+            onSaveGamePlan={async (gamePlan) => {
+              let nextCareerSave = updateCareerSaveSelectedGamePlan(careerSave, gamePlan);
               if (nextCareerSave === careerSave) {
-                setCareerStatusMessage('No active weekly context is available for this game plan yet.');
+                const weeklyEngine = require('./src/engine/weeklySimulationEngine');
+                const careerStore = require('./src/state/careerStore');
+                const seededWeeklyContext = weeklyEngine.buildWeeklyContextSnapshot(careerSave, careerSave.state.week);
+                nextCareerSave = careerStore.updateCareerSaveWeeklyContext(careerSave, {
+                  ...seededWeeklyContext,
+                  selectedGamePlan: gamePlan,
+                });
+              }
+              return persistCareer(nextCareerSave, 'Game plan saved for the current week.');
+            }}
+            onOpenSimulateGame={() => setScreen('simulateGame')}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeamHub={() => setScreen('roster')}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
+            onOpenLeagueTable={() => openScreenWithBack('leagueTable', 'scheduledGame')}
+            statusMessage={careerStatusMessage}
+          />
+        );
+      })() : null}
+
+      {screen === 'simulateGame' && careerSave ? (() => {
+        const SimulateGameScreen = getSimulateGameScreen();
+        return (
+          <SimulateGameScreen
+            careerSave={careerSave}
+            onBackToPrepareGame={() => setScreen('scheduledGame')}
+            onBackToWeeklySummary={() => setScreen('weekly')}
+            onSimulateGame={async () => {
+              const result = getSimulateSimpleScheduledGame()(careerSave);
+              if (!result.ok || !result.nextCareerSave) {
+                setCareerStatusMessage(result.message);
+                return result;
+              }
+              await persistCareer(result.nextCareerSave, result.message);
+              return result;
+            }}
+            onOpenPostGameRecap={() => {
+              const completedGame = require('./src/engine/scheduleEngine').getCompletedGameResultForWeek(careerSave, careerSave.state.week);
+              if (!completedGame) {
+                setCareerStatusMessage('No completed game recap is available for this week yet.');
                 return;
               }
-              await persistCareer(nextCareerSave, 'Projected game plan saved for the current week.');
-            }}
-            onOpenLegacyPrototype={() => {
-              setLegacyReturnScreen('scheduledGame');
-              setScreen('legacy');
+              setSelectedCompletedGameId(completedGame.gameId);
+              setCareerStatusMessage(null);
+              setScreen('postGameRecap');
             }}
             statusMessage={careerStatusMessage}
           />
@@ -1237,7 +1579,20 @@ export default function App() {
         return (
           <GameHistoryScreen
             careerSave={careerSave}
-            onBackToDashboard={() => setScreen('dashboard')}
+            onBackToDashboard={() => {
+              const target = backReturnScreen && backReturnScreen !== 'gameHistory' ? backReturnScreen : 'dashboard';
+              setScreen(target);
+            }}
+            onOpenDashboard={() => setScreen('dashboard')}
+            onOpenTeam={() => {
+              setTeamHubTab('roster');
+              setScreen('roster');
+            }}
+            onOpenWeek={() => openScreenWithBack('weekly', 'gameHistory')}
+            onOpenRecruiting={() => {
+              void openRecruitingScreen('recruiting');
+            }}
+            onOpenLeague={() => openScreenWithBack('leagueTable', 'gameHistory')}
             onOpenRecap={(gameId) => {
               setSelectedCompletedGameId(gameId);
               setCareerStatusMessage(null);
@@ -1258,16 +1613,7 @@ export default function App() {
           <PostGameRecapScreen
             careerSave={careerSave}
             gameId={selectedCompletedGameId}
-            onBackToHistory={() => setScreen('gameHistory')}
-            onBackToWeeklySummary={() => setScreen('weekly')}
-            onOpenTeamStats={() => {
-              setCareerStatusMessage(null);
-              setScreen('teamStats');
-            }}
-            onOpenLegacyPrototype={() => {
-              setLegacyReturnScreen('postGameRecap');
-              setScreen('legacy');
-            }}
+            onContinue={continueFromPostGameRecap}
             statusMessage={careerStatusMessage}
           />
         );
@@ -1279,17 +1625,17 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
   },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
     gap: 12,
   },
   loadingText: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1298,17 +1644,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
-    backgroundColor: '#07090F',
+    backgroundColor: '#08080A',
     gap: 12,
   },
   bootProbeTitle: {
-    color: '#F5A623',
+    color: '#E76A33',
     fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
   },
   bootProbeBody: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     lineHeight: 21,
     textAlign: 'center',

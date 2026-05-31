@@ -41,17 +41,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 13,
     fontWeight: '800',
   },
   meta: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },
   note: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     lineHeight: 18,
   },

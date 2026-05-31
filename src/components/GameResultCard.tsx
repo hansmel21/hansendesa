@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   score: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 22,
     fontWeight: '800',
   },
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     color: '#FCA5A5',
   },
   summary: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   factorItem: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     lineHeight: 18,
   },

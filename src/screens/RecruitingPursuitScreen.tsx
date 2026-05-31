@@ -1,13 +1,17 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Button from '../components/Button';
-import Card from '../components/Card';
-import RecruitingPipelineSummary from '../components/RecruitingPipelineSummary';
-import RecruitingPriorityActionCard from '../components/RecruitingPriorityActionCard';
-import RecruitingPursuitCard from '../components/RecruitingPursuitCard';
-import { getDecisionResponseSummary, getOffersNeedingReassurance, getVeryCloseOffers } from '../engine/recruitingDecisionResponseEngine';
-import { getDecisionStageSummary } from '../engine/recruitingDecisionStageEngine';
+import AppShell from '../components/AppShell';
+import {
+  Bar,
+  C,
+  GhostButton,
+  Pill,
+  PrimaryButton,
+  ReferenceCard,
+  ReferenceTopBar,
+  SectionTitle,
+} from '../components/RecruitingReference';
 import { buildRecruitingPursuitDashboard, type RecruitingPursuitCardViewModel } from '../engine/recruitingPursuitEngine';
 import type { CareerSave } from '../models/CareerSave';
 
@@ -25,32 +29,114 @@ interface RecruitingPursuitScreenProps {
   statusMessage?: string | null;
 }
 
-function renderTargetSection(
-  title: string,
-  subtitle: string,
-  targets: RecruitingPursuitCardViewModel[],
-  onOpenRecruitProfile: (recruitId: string) => void,
-  onAddToOfferQueue: (recruitId: string) => void,
-  onRemoveFromOfferQueue: (recruitId: string) => void,
-) {
+function getStatusTone(label: string | null) {
+  if (!label) return 'muted' as const;
+  const lower = label.toLowerCase();
+  if (lower.includes('warm') || lower.includes('ready') || lower.includes('positive')) return 'accent' as const;
+  if (lower.includes('stalled') || lower.includes('risk') || lower.includes('losing')) return 'danger' as const;
+  if (lower.includes('follow') || lower.includes('close')) return 'warn' as const;
+  return 'muted' as const;
+}
+
+function PursuitCard({
+  target,
+  onOpenRecruitProfile,
+  onAddToOfferQueue,
+  onRemoveFromOfferQueue,
+}: {
+  target: RecruitingPursuitCardViewModel;
+  onOpenRecruitProfile: (recruitId: string) => void;
+  onAddToOfferQueue: (recruitId: string) => void;
+  onRemoveFromOfferQueue: (recruitId: string) => void;
+}) {
+  const interestValue = Math.max(0, Math.min(100, target.relationshipScore + target.interestMomentum));
   return (
-    <Card title={title} subtitle={subtitle}>
-      {targets.length ? (
-        <View style={styles.list}>
-          {targets.map((target) => (
-            <RecruitingPursuitCard
-              key={target.recruitId}
-              target={target}
-              onOpenProfile={() => onOpenRecruitProfile(target.recruitId)}
-              onAddToOfferQueue={() => onAddToOfferQueue(target.recruitId)}
-              onRemoveFromOfferQueue={() => onRemoveFromOfferQueue(target.recruitId)}
-            />
-          ))}
+    <ReferenceCard onPress={() => onOpenRecruitProfile(target.recruitId)}>
+      <View style={styles.cardHeader}>
+        <View style={styles.cardCopy}>
+          <Text style={styles.playerName}>{target.name}</Text>
+          <Text style={styles.playerMeta}>
+            {target.positionLabel} · {target.archetypeLabel}
+          </Text>
         </View>
-      ) : (
-        <Text style={styles.empty}>No targets match this pursuit bucket yet.</Text>
-      )}
-    </Card>
+        <Pill label={target.contactStatus} tone={getStatusTone(target.contactStatus)} />
+      </View>
+
+      <View style={styles.pipelineRow}>
+        <View style={styles.pipelineLabelWrap}>
+          <Text style={styles.pipelineLabel}>Pursuit</Text>
+        </View>
+        <View style={styles.pipelineBarWrap}>
+          <Bar value={interestValue} color={target.isVeryClose ? C.accent : target.isDecisionStalled ? C.danger : C.success} />
+        </View>
+        <Text style={styles.pipelineValue}>{interestValue}%</Text>
+      </View>
+
+      <View style={styles.metaGrid}>
+        <View style={styles.metaBox}>
+          <Text style={styles.metaLabel}>Priority</Text>
+          <Text style={styles.metaValue}>{target.boardPriority}</Text>
+        </View>
+        <View style={styles.metaBox}>
+          <Text style={styles.metaLabel}>Fit</Text>
+          <Text style={styles.metaValue}>{target.fitLabel}</Text>
+        </View>
+        <View style={styles.metaBox}>
+          <Text style={styles.metaLabel}>Offer</Text>
+          <Text style={styles.metaValue}>{target.offerReadinessLabel}</Text>
+        </View>
+      </View>
+
+      <Text style={styles.note}>{target.latestContactNote}</Text>
+      {target.suggestedFollowUpAction ? <Text style={styles.subNote}>Next: {target.suggestedFollowUpAction}</Text> : null}
+
+      <View style={styles.actionRow}>
+        {target.isInOfferQueue ? (
+          <GhostButton label="Remove From Queue" onPress={() => onRemoveFromOfferQueue(target.recruitId)} />
+        ) : (
+          <GhostButton
+            label="Add To Queue"
+            onPress={() => onAddToOfferQueue(target.recruitId)}
+            disabled={!target.canAddToOfferQueue}
+          />
+        )}
+      </View>
+    </ReferenceCard>
+  );
+}
+
+function PursuitSection({
+  title,
+  items,
+  onOpenRecruitProfile,
+  onAddToOfferQueue,
+  onRemoveFromOfferQueue,
+}: {
+  title: string;
+  items: RecruitingPursuitCardViewModel[];
+  onOpenRecruitProfile: (recruitId: string) => void;
+  onAddToOfferQueue: (recruitId: string) => void;
+  onRemoveFromOfferQueue: (recruitId: string) => void;
+}) {
+  if (!items.length) {
+    return null;
+  }
+
+  return (
+    <>
+      <SectionTitle>{title}</SectionTitle>
+      <View style={styles.listStack}>
+        {items.map((item) => (
+          <PursuitCard
+            key={item.recruitId}
+            target={item}
+            onOpenRecruitProfile={onOpenRecruitProfile}
+            onAddToOfferQueue={onAddToOfferQueue}
+            onRemoveFromOfferQueue={onRemoveFromOfferQueue}
+          />
+        ))}
+      </View>
+    </>
   );
 }
 
@@ -68,125 +154,231 @@ export default function RecruitingPursuitScreen({
   statusMessage,
 }: RecruitingPursuitScreenProps) {
   const dashboard = useMemo(() => buildRecruitingPursuitDashboard(careerSave), [careerSave]);
-  const decisionStageSummary = useMemo(() => getDecisionStageSummary(careerSave), [careerSave]);
-  const decisionResponseSummary = useMemo(() => getDecisionResponseSummary(careerSave), [careerSave]);
-  const veryCloseOffers = useMemo(() => getVeryCloseOffers(careerSave), [careerSave]);
-  const reassuranceOffers = useMemo(() => getOffersNeedingReassurance(careerSave), [careerSave]);
+
+  if (!dashboard) {
+    return (
+      <AppShell statusMessage={statusMessage}>
+        <ReferenceTopBar title="Pursuit" eyebrow="Recruiting" onBack={onBackToRecruiting} />
+        <ReferenceCard>
+          <Text style={styles.emptyText}>No selected team is available for recruiting pursuit planning.</Text>
+        </ReferenceCard>
+      </AppShell>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
-        {dashboard ? (
-          <>
-            <Card title="Recruiting Pursuit" subtitle={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}>
-              <Text style={styles.meta}>Active pursuit planning is derived from saved scouting, board, and contact progress.</Text>
-            </Card>
+    <AppShell statusMessage={statusMessage}>
+      <ReferenceTopBar
+        title="Pursuit"
+        eyebrow={`${dashboard.teamName} · Season ${dashboard.season} · Week ${dashboard.week}`}
+        onBack={onBackToRecruiting}
+      />
 
-            <RecruitingPipelineSummary
-              activeRecruitCount={dashboard.summary.activeRecruitCount}
-              warmLeadsCount={dashboard.summary.warmLeadsCount}
-              needsFollowUpCount={dashboard.summary.needsFollowUpCount}
-              stalledCount={dashboard.summary.stalledCount}
-              offerReadyCount={dashboard.offerReadyCount}
-              suggestedFocusCount={dashboard.suggestedNextWeekFocus.length}
-            />
-
-            <RecruitingPriorityActionCard
-              title="Suggested Next-Week Focus"
-              subtitle="These targets rise to the top of the current native pursuit plan."
-              items={dashboard.suggestedNextWeekFocus.map((target) => `${target.name}: ${target.suggestedAction}`)}
-            />
-
-            <Card title="Decision Watch" subtitle="Offer paths that are moving closer to a decision without creating commitments.">
-              <Text style={styles.meta}>Offers Near Decision: {decisionStageSummary.offersNearDecisionCount}</Text>
-              <Text style={styles.meta}>Stalled Decision Offers: {decisionStageSummary.stalledDecisionOffersCount}</Text>
-              <Text style={styles.meta}>Leaning Positive: {decisionStageSummary.leaningPositiveCount}</Text>
-              <Text style={styles.meta}>Leaning Negative: {decisionStageSummary.leaningNegativeCount}</Text>
-              <Text style={styles.meta}>Decision Soon: {decisionStageSummary.decisionSoonCount}</Text>
-            </Card>
-
-            <Card title="Decision Response Watch" subtitle="Close-readiness and reassurance signals for active offer paths.">
-              <Text style={styles.meta}>Very Close Offers: {decisionResponseSummary.veryCloseOffersCount}</Text>
-              <Text style={styles.meta}>Need Reassurance: {decisionResponseSummary.offersNeedingReassuranceCount}</Text>
-              <Text style={styles.meta}>Strong Positive Signals: {decisionResponseSummary.strongPositiveSignalsCount}</Text>
-              <Text style={styles.meta}>Losing Momentum: {decisionResponseSummary.losingMomentumCount}</Text>
-              {veryCloseOffers.length ? (
-                <Text style={styles.meta}>Closest Target: {veryCloseOffers[0]?.decisionResponse}</Text>
-              ) : null}
-              {reassuranceOffers.length ? (
-                <Text style={styles.meta}>Top Reassurance Need: {reassuranceOffers[0]?.decisionResponse}</Text>
-              ) : null}
-            </Card>
-
-            {renderTargetSection('Warm Leads', 'Targets who are currently warming up as serious pursuits.', dashboard.warmLeads, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-            {renderTargetSection('Need Follow-Up', 'Targets that should get attention next week.', dashboard.needsFollowUp, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-            {renderTargetSection('Stalled Targets', 'Targets whose current path looks shaky.', dashboard.stalledTargets, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-            {renderTargetSection('High-Priority Targets', 'Active recruits with high board priority.', dashboard.highPriorityTargets, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-            {renderTargetSection('Best Team Fits', 'Active recruits who best match roster need and current structure.', dashboard.bestTeamFitTargets, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-            {renderTargetSection('All Active Targets', 'Every recruit currently in active contact.', dashboard.activeTargets, onOpenRecruitProfile, onAddToOfferQueue, onRemoveFromOfferQueue)}
-          </>
-        ) : (
-          <Card title="Recruiting Pursuit">
-            <Text style={styles.empty}>No selected team is available for recruiting pursuit planning.</Text>
-          </Card>
-        )}
-
-        <Card title="Actions">
-          <Button label="Back To Recruiting" onPress={onBackToRecruiting} />
-          <Button label="Recruiting Board" onPress={onOpenRecruitingBoard} variant="secondary" />
-          <Button label="Offer Queue" onPress={onOpenOfferQueue} variant="secondary" />
-          <Button label="Recruiting Offers" onPress={onOpenRecruitingOffers} variant="secondary" />
-          <Button label="Back To Dashboard" onPress={onBackToDashboard} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
-        </Card>
-
-        {statusMessage ? (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>{statusMessage}</Text>
+      <ReferenceCard padded={false}>
+        <View style={styles.stageGrid}>
+          <View style={styles.stageBlock}>
+            <Text style={styles.stageValue}>{dashboard.summary.activeRecruitCount}</Text>
+            <Text style={styles.stageLabel}>Watching</Text>
           </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+          <View style={styles.stageBlock}>
+            <Text style={[styles.stageValue, styles.stageAccent]}>{dashboard.summary.warmLeadsCount}</Text>
+            <Text style={styles.stageLabel}>Pursuit</Text>
+          </View>
+          <View style={styles.stageBlock}>
+            <Text style={[styles.stageValue, styles.stageAccent]}>{dashboard.offerReadyCount}</Text>
+            <Text style={styles.stageLabel}>Queue</Text>
+          </View>
+          <View style={styles.stageBlockNoBorder}>
+            <Text style={styles.stageValue}>{dashboard.suggestedNextWeekFocus.length}</Text>
+            <Text style={styles.stageLabel}>Focus</Text>
+          </View>
+        </View>
+      </ReferenceCard>
+
+      <SectionTitle>Suggested Focus</SectionTitle>
+      <ReferenceCard>
+        {dashboard.suggestedNextWeekFocus.length ? (
+          dashboard.suggestedNextWeekFocus.slice(0, 4).map((target) => (
+            <View key={target.recruitId} style={styles.focusRow}>
+              <View style={styles.cardCopy}>
+                <Text style={styles.playerName}>{target.name}</Text>
+                <Text style={styles.playerMeta}>{target.suggestedAction}</Text>
+              </View>
+              <Pill label={target.offerReadinessLabel} tone={getStatusTone(target.offerReadinessLabel)} />
+            </View>
+          ))
+        ) : (
+          <Text style={styles.emptyText}>No focus targets stand out yet.</Text>
+        )}
+      </ReferenceCard>
+
+      <PursuitSection
+        title="Warm Leads"
+        items={dashboard.warmLeads}
+        onOpenRecruitProfile={onOpenRecruitProfile}
+        onAddToOfferQueue={onAddToOfferQueue}
+        onRemoveFromOfferQueue={onRemoveFromOfferQueue}
+      />
+      <PursuitSection
+        title="Need Follow-Up"
+        items={dashboard.needsFollowUp}
+        onOpenRecruitProfile={onOpenRecruitProfile}
+        onAddToOfferQueue={onAddToOfferQueue}
+        onRemoveFromOfferQueue={onRemoveFromOfferQueue}
+      />
+      <PursuitSection
+        title="Stalled Targets"
+        items={dashboard.stalledTargets}
+        onOpenRecruitProfile={onOpenRecruitProfile}
+        onAddToOfferQueue={onAddToOfferQueue}
+        onRemoveFromOfferQueue={onRemoveFromOfferQueue}
+      />
+
+      <View style={styles.actionStack}>
+        <PrimaryButton label="Review Offer Queue" sub="Convert warm leads into offers" onPress={onOpenOfferQueue} />
+        <GhostButton label="Recruiting Board" onPress={onOpenRecruitingBoard} />
+        <GhostButton label="Offers · Decision" onPress={onOpenRecruitingOffers} />
+        <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
+        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+      </View>
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  stageGrid: {
+    flexDirection: 'row',
+  },
+  stageBlock: {
     flex: 1,
-    backgroundColor: '#07090F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRightWidth: 1,
+    borderRightColor: C.line,
   },
-  shell: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    flexGrow: 1,
-    gap: 18,
+  stageBlockNoBorder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
   },
-  meta: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    lineHeight: 20,
+  stageValue: {
+    color: C.text0,
+    fontSize: 18,
+    fontWeight: '500',
+    fontFamily: 'monospace',
   },
-  list: {
+  stageAccent: {
+    color: C.accent,
+  },
+  stageLabel: {
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: 4,
+  },
+  focusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 6,
+  },
+  listStack: {
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
-  empty: {
-    color: 'rgba(255,255,255,0.62)',
+  cardCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  playerName: {
+    color: C.text0,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  playerMeta: {
+    color: C.text2,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  pipelineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  pipelineLabelWrap: {
+    minWidth: 56,
+  },
+  pipelineLabel: {
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+  },
+  pipelineBarWrap: {
+    flex: 1,
+  },
+  pipelineValue: {
+    minWidth: 36,
+    textAlign: 'right',
+    color: C.text1,
+    fontSize: 11,
+    fontFamily: 'monospace',
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  metaBox: {
+    flex: 1,
+    backgroundColor: C.bg3,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  metaLabel: {
+    color: C.text2,
+    fontSize: 9,
+    fontFamily: 'monospace',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  metaValue: {
+    color: C.text0,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  note: {
+    marginTop: 12,
+    color: C.text1,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  subNote: {
+    marginTop: 6,
+    color: C.text2,
+    fontSize: 10,
+    fontFamily: 'monospace',
+  },
+  actionRow: {
+    marginTop: 12,
+  },
+  actionStack: {
+    gap: 10,
+  },
+  emptyText: {
+    color: C.text1,
     fontSize: 13,
     lineHeight: 20,
-  },
-  notice: {
-    backgroundColor: 'rgba(245,166,35,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245,166,35,0.24)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  noticeText: {
-    color: '#F5A623',
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
   },
 });

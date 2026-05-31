@@ -32,17 +32,17 @@ export default function RecruitingOfferReadinessCard({
 
 const styles = StyleSheet.create({
   title: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 15,
     fontWeight: '800',
   },
   copy: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
   meta: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 13,
     lineHeight: 20,
   },

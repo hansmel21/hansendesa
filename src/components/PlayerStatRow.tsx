@@ -21,9 +21,10 @@ export default function PlayerStatRow({ stat }: PlayerStatRowProps) {
       <Text style={styles.cell}>{stat.steals}</Text>
       <Text style={styles.cell}>{stat.blocks}</Text>
       <Text style={styles.cell}>{stat.turnovers}</Text>
-      <Text style={styles.cellWide}>{stat.fgm}-{stat.fga}</Text>
-      <Text style={styles.cellWide}>{stat.threePm}-{stat.threePa}</Text>
-      <Text style={styles.cellWide}>{stat.ftm}-{stat.fta}</Text>
+      <Text style={styles.cell}>{stat.fouls}</Text>
+      <Text style={styles.cellWide}>{stat.fgm}/{stat.fga}</Text>
+      <Text style={styles.cellWide}>{stat.threePm}/{stat.threePa}</Text>
+      <Text style={styles.cellWide}>{stat.ftm}/{stat.fta}</Text>
     </View>
   );
 }
@@ -33,16 +34,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    borderBottomColor: 'rgba(255,255,255,0.07)',
   },
   playerCell: {
-    width: 120,
+    width: 124,
     gap: 2,
   },
   playerName: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -52,16 +53,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cell: {
-    width: 34,
+    width: 32,
     textAlign: 'center',
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     fontWeight: '700',
   },
   cellWide: {
-    width: 48,
+    width: 44,
     textAlign: 'center',
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 12,
     fontWeight: '700',
   },

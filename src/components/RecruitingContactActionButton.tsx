@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     backgroundColor: '#1F2937',
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
   },
   buttonPressed: {
     opacity: 0.88,
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   note: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     lineHeight: 18,
   },

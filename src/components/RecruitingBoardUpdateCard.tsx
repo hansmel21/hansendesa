@@ -32,23 +32,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   risk: {
-    color: '#CBD5E1',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 11,
     fontWeight: '700',
   },
   headline: {
-    color: '#FFFFFF',
+    color: '#F5F5F7',
     fontSize: 14,
     fontWeight: '800',
     lineHeight: 19,
   },
   copy: {
-    color: '#E5E7EB',
+    color: 'rgba(245,245,247,0.66)',
     fontSize: 13,
     lineHeight: 20,
   },
   meta: {
-    color: '#D7E6FF',
+    color: '#F5F5F7',
     fontSize: 12,
     lineHeight: 18,
   },

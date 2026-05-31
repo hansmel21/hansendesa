@@ -38,23 +38,31 @@ export interface AgentStats {
 export interface RecruitingAgent {
   id: string;
   name: string;
+  level?: number;
   stats: AgentStats;
   archetype: string;
   badges: AgentBadge[];
   cost: number;
   yearsContract: number;
   hiredSeason?: number;
+  regionalKnowledge?: string[];
+  discoveryAbility?: number;
 }
 
 export interface ScoutingMission {
+  assignmentId?: string;
   agentId: string;
   leagueId: string;
+  targetType?: string;
+  regionLabel?: string;
   weekStarted: number;
   weeksElapsed: number;
   agentEfficiency: number;
   agentInfluence: number;
   visiblePlayerIds: string[];
   allPlayerIds: string[];
+  status?: 'active' | 'completed';
+  lastProgressWeek?: number | null;
 }
 
 export interface RecruitTrueProfile {
@@ -389,6 +397,7 @@ export interface RecruitingOffer {
 
 export interface RecruitingStateSnapshot {
   recruitPool: RecruitProspect[];
+  discoveredRecruitIds: string[];
   watchlistIds: string[];
   boardPriorities: Record<string, RecruitBoardPriority>;
   boardUpdates: RecruitingBoardUpdate[];

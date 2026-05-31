@@ -1,5 +1,5 @@
 # Liga Endesa Manager — Master Roadmap
-Last updated: May 22, 2026 — Native Career + Recruiting Foundation + UI Cleanup
+Last updated: May 31, 2026 — Rotation Polish, Navigation Fixes, Animated Tabs, Status Modals
 
 ---
 
@@ -16,9 +16,9 @@ Last updated: May 22, 2026 — Native Career + Recruiting Foundation + UI Cleanu
   - Team Roster
   - Rotation
   - Lineup Analysis
-  - Weekly Hub
-  - Scheduled Game Details
-  - Simple Game Simulation
+  - Weekly Hub / Checklist
+  - Prepare Game
+  - Simulate Game
   - Post Game Recap
   - Box Scores
   - Weekly Advance
@@ -76,30 +76,62 @@ Last updated: May 22, 2026 — Native Career + Recruiting Foundation + UI Cleanu
   - dark sports-management style
   - tighter cards
   - slim rows
-  - action grids
   - next-game flow near the top
   - less admin-dashboard feeling
   - closer to Campus Dynasty
+- [x] UI/UX pass (May 22, 2026) — matched screens to UI_UX reference folder:
+  - CareerDashboardScreen: context strip reduced, next-game hero enlarged, and misplaced dashboard utility actions removed
+  - WeeklySummaryScreen: kept as the secondary weekly checklist while the primary Week tab now opens Prepare Game
+  - ScheduledGameDetailsScreen: redesigned as Prepare For Game with matchup bars, wired plan chips, and save-plan continuation
+  - SimulateGameScreen added as a separate Week step between Prepare Game and Post Game Recap
+  - TeamRosterScreen / TeamStatsScreen / LineupAnalysisScreen routing now consolidates into TeamHubScreen (4 tabs: Roster / Rotation / Lineups / Stats)
+  - RotationScreen now sits behind the Squad rotation tab as a deeper editor instead of a parallel top-level destination
+  - PlayerProfileScreen: OVR card + rating bars + season averages + game log + development
+  - RecruitingScreen: rebuilt as a Scout Hub + Discovered flow with UI_UX-style metrics, manage rows, pipeline rows, and latest report
+  - RecruitingBoardScreen / RecruitingPursuitScreen / RecruitingOfferQueueScreen / RecruitingOffersScreen / RecruitingOfferDraftScreen / RecruitProfileScreen: rebuilt on shared UI_UX recruiting chrome while preserving native board, pursuit, queue, decision, and draft logic
+  - LeagueTableScreen / GameHistoryScreen / WeeklyRoundupScreen / DevelopmentPreviewScreen: restyled to the UI_UX misc-screen layout language
+  - Bottom nav redesigned with icons closer to the UI_UX reference set
+  - NewCoachScreen and CoachPreferencesScreen redesigned
+  - ContractOffersScreen redesigned (tap-to-select inline offer cards)
+- [x] UI/UX pass (May 31, 2026):
+  - Team tab simplified to Roster / Rotation / Stats / Development
+  - Rotation controls moved to the top of the deeper rotation editor
+  - Rotation minutes now use hold-and-drag sliders with the 200-minute team cap enforced
+  - Rotation player swaps now use selected, swap-target, and swapped confirmation styling
+  - Rotation status warnings now open from a clickable status pill modal instead of a separate warnings box
+  - Actionable dashboard/rotation status pills now open a shared details modal with next-step guidance
+  - Status pills were restyled with stronger badge styling, dot indicators, borders, and click affordance
+  - Shared status details modal added for actionable pills that explain what needs to be done next
+  - Animated segmented tabs added for Game Recap, Team Hub, and Recruiting Hub so active indicators slide smoothly
+  - Saved game-plan focus can now surface in post-game key factors when its effect shows in the result
+  - Dashboard context cards and shared mobile text controls were increased for phone readability
+  - Dashboard six-month trend hover detail now reports billed, collected, and net earnings
+  - League, Game History, and Weekly Roundup navigation now support full bottom-nav routing and return-aware back behavior
 
 ---
 
 ## REMAINING UI CLEANUP
-- [ ] These screens still need a tighter compact pass:
-  - RecruitingBoardScreen
-  - RecruitingPursuitScreen
-  - RecruitingOfferQueueScreen
-  - RecruitingOffersScreen
-  - RecruitingOfferDraftScreen
+- [ ] Remaining cleanup is now mostly polish, not layout rewiring:
+  - Board Targets deeper interaction and visual hierarchy
+  - Continue converting actionable status pills to the shared details-modal pattern where a next step exists
+  - Apply animated segmented tabs to any newly added tab groups
+  - SaveSlotScreen / MainMenuScreen visual parity checks against UI_UX onboarding references
+  - Final asset/icon swap once production icon art is available
 
 ---
 
 ## KNOWN ISSUES / NEXT FIXES
-- [ ] Confirm native scheduled game simulation is wired from Weekly Hub and Scheduled Game Details
-- [ ] Make sure dashboard shows the next game as the main primary action
-- [ ] Verify compact roster rows are readable and tap correctly into PlayerProfileScreen
-- [ ] Improve RotationScreen interaction, with future drag-and-drop support if safe
+- [x] Dashboard now shows the next game as the main primary action
+- [x] Roster rows (in TeamHubScreen) tap correctly into PlayerProfileScreen
+- [x] Native scheduled game simulation is now wired through Prepare Game -> Simulate Game -> Post Game Recap
+- [x] Improve RotationScreen interaction with top controls, slider minutes, cleaner status warnings, and styled player swapping
+- [x] League tab back/menu navigation no longer traps the user inside League, Roundup, or Game History
+- [x] Animated tab indicator added to recap/team/recruiting tab groups
+- [x] Game-plan choices are confirmed to affect possession simulation; Crash Glass increases offensive rebound tendency while still respecting ratings and matchup context
+- [ ] Work in more depth on Board Targets: target prioritization, target state clarity, card hierarchy, and follow-up actions
 - [ ] Keep Open Legacy Prototype working
 - [ ] Continue testing save/load across all screens
+- [x] SimulateGameScreen: separate simulate tab experience (scoreboard + play-by-play feed)
 
 ---
 
@@ -193,17 +225,19 @@ Last updated: May 22, 2026 — Native Career + Recruiting Foundation + UI Cleanu
    - Watchlist
    - Offer flow
 2. Step 2: Fix any bugs found during manual test
-3. Step 3: Tighten remaining recruiting sub-screens
+3. Step 3: Validate every rewired tab against live save/load data in emulator
 4. Step 4: Correct recruiting direction toward scout assignment / discovery system
 5. Step 5: Add scout / agent models and Scouting Hub foundation
 6. Step 6: Add scout assignments and gradual discovery
-7. Step 7: Later, connect discovered players to board, pursuit, offers, and signing
+7. Step 7: Refine Board Targets in more depth before expanding pursuit, offers, and signing
+8. Step 8: Later, connect discovered players to board, pursuit, offers, and signing
 
 ---
 
 ## VERIFICATION
-- [x] `npx tsc --noEmit` passed
-- [x] `npx expo export --platform android --no-bytecode` passed
+- [x] `npx tsc --noEmit` passed (May 31, 2026 — post rotation polish, status modal, animated tabs, and league navigation fixes)
+- [x] `npx tsc --noEmit` passed (May 22, 2026 — post dashboard / squad / week / recruiting UI_UX pass)
+- [x] `npx expo export --platform android --no-bytecode` passed (May 22, 2026 — post dashboard / squad / week / recruiting UI_UX pass)
 
 ---
 

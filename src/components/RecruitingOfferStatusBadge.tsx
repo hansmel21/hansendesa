@@ -19,21 +19,21 @@ function getTone(status: RecruitingOfferStatus) {
     return {
       backgroundColor: 'rgba(59,130,246,0.14)',
       borderColor: 'rgba(59,130,246,0.28)',
-      color: '#93C5FD',
+      color: '#E76A33',
     };
   }
   if (status === 'Needs Follow Up') {
     return {
-      backgroundColor: 'rgba(245,166,35,0.14)',
-      borderColor: 'rgba(245,166,35,0.28)',
-      color: '#F5A623',
+      backgroundColor: 'rgba(231,106,51,0.14)',
+      borderColor: 'rgba(231,106,51,0.28)',
+      color: '#E76A33',
     };
   }
   if (status === 'Withdrawn') {
     return {
       backgroundColor: 'rgba(148,163,184,0.16)',
       borderColor: 'rgba(148,163,184,0.24)',
-      color: '#CBD5E1',
+      color: 'rgba(245,245,247,0.66)',
     };
   }
   return {
