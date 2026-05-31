@@ -1,6 +1,9 @@
 import React from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import AnimatedPressable from '../components/AnimatedPressable';
+import FadeSlideIn from '../components/FadeSlideIn';
+
 const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', successSoft: 'rgba(91,179,137,0.14)', warn: '#E8B14F', warnSoft: 'rgba(232,177,79,0.14)', danger: '#E26060', dangerSoft: 'rgba(226,96,96,0.14)' };
 const R = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 };
 const FONT_MONO = 'monospace';
@@ -28,46 +31,50 @@ export default function MainMenuScreen({
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.shell} showsVerticalScrollIndicator={false}>
         {/* Wordmark */}
-        <View style={styles.wordmark}>
-          <Text style={styles.eyebrow}>S1 · Spanish Pro Basketball</Text>
-          <Text style={styles.title}>
-            Endesa<Text style={styles.titleDot}>.</Text>
-          </Text>
-          <Text style={styles.tagline}>
-            A career simulation. Coach a club, scout a region, build a dynasty.
-          </Text>
-        </View>
+        <FadeSlideIn delay={0}>
+          <View style={styles.wordmark}>
+            <Text style={styles.eyebrow}>S1 · Spanish Pro Basketball</Text>
+            <Text style={styles.title}>
+              Endesa<Text style={styles.titleDot}>.</Text>
+            </Text>
+            <Text style={styles.tagline}>
+              A career simulation. Coach a club, scout a region, build a dynasty.
+            </Text>
+          </View>
+        </FadeSlideIn>
 
         {/* Menu items */}
-        <View style={styles.menu}>
-          {hasContinueSave ? (
+        <FadeSlideIn delay={120}>
+          <View style={styles.menu}>
+            {hasContinueSave ? (
+              <MenuItem
+                label="Continue Career"
+                sub="Resume the latest saved career"
+                onPress={onContinue}
+              />
+            ) : null}
             <MenuItem
-              label="Continue Career"
-              sub="Resume the latest saved career"
-              onPress={onContinue}
+              label="New Career"
+              sub="Create a coach, pick a scheme, sign with a club"
+              onPress={onNewGame}
             />
-          ) : null}
-          <MenuItem
-            label="New Career"
-            sub="Create a coach, pick a scheme, sign with a club"
-            onPress={onNewGame}
-          />
-          <MenuItem
-            label="Load Career"
-            sub="Browse save slots and reload an existing career"
-            onPress={onOpenLoadCareer}
-          />
-          <MenuItem
-            label="Settings"
-            sub="Speed, UI density, and alpha options"
-            onPress={onOpenSettings}
-          />
-          <View style={styles.legacyWrap}>
-            <Pressable onPress={onOpenLegacyPrototype} style={({ pressed }) => [styles.legacyButton, pressed && styles.menuItemPressed]}>
-              <Text style={styles.legacyLabel}>Legacy Prototype</Text>
-            </Pressable>
+            <MenuItem
+              label="Load Career"
+              sub="Browse save slots and reload an existing career"
+              onPress={onOpenLoadCareer}
+            />
+            <MenuItem
+              label="Settings"
+              sub="Speed, UI density, and alpha options"
+              onPress={onOpenSettings}
+            />
+            <View style={styles.legacyWrap}>
+              <Pressable onPress={onOpenLegacyPrototype} style={({ pressed }) => [styles.legacyButton, pressed && styles.menuItemPressed]}>
+                <Text style={styles.legacyLabel}>Legacy Prototype</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </FadeSlideIn>
 
         {statusMessage ? (
           <View style={styles.notice}>
@@ -89,16 +96,13 @@ function MenuItem({
   onPress?: () => void;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
-    >
+    <AnimatedPressable onPress={onPress} style={styles.menuItem}>
       <View style={styles.menuItemText}>
         <Text style={styles.menuItemLabel}>{label}</Text>
         <Text style={styles.menuItemSub}>{sub}</Text>
       </View>
       <Text style={styles.menuItemArrow}>›</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', text0: '#F5F5F7', text2: 'rgba(245,245,247,0.40)', accent: '#E76A33' };
 
@@ -64,28 +64,77 @@ function NavIcon({ name, color }: { name: string; color: string }) {
   }
 }
 
+interface NavItemProps {
+  item: BottomNavItem;
+  active: boolean;
+  onPress: () => void;
+}
+
+function NavItem({ item, active, onPress }: NavItemProps) {
+  const dotScale = useRef(new Animated.Value(active ? 1 : 0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.spring(dotScale, {
+      toValue: active ? 1 : 0,
+      useNativeDriver: true,
+      speed: 20,
+      bounciness: 8,
+    }).start();
+  }, [active]);
+
+  function handlePressIn() {
+    Animated.spring(pressScale, {
+      toValue: 0.88,
+      useNativeDriver: true,
+      speed: 40,
+      bounciness: 4,
+    }).start();
+  }
+
+  function handlePressOut() {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 40,
+      bounciness: 4,
+    }).start();
+  }
+
+  const color = active ? C.text0 : C.text2;
+
+  return (
+    <Pressable
+      key={item.key}
+      accessibilityRole="button"
+      onPress={onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      style={styles.item}
+    >
+      <Animated.View style={[styles.dot, { transform: [{ scale: dotScale }] }]} />
+      <Animated.View style={{ alignItems: 'center', gap: 3, transform: [{ scale: pressScale }] }}>
+        <NavIcon name={item.key} color={color} />
+        <Text style={[styles.label, active ? styles.labelActive : styles.labelInactive]}>
+          {item.label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function BottomNav({ items, currentKey, onPress }: BottomNavProps) {
   return (
     <View style={styles.outer}>
       <View style={styles.pill}>
-        {items.map((item) => {
-          const active = item.key === currentKey;
-          const color = active ? C.text0 : C.text2;
-          return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="button"
-              onPress={() => onPress(item.key)}
-              style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            >
-              {active ? <View style={styles.dot} /> : null}
-              <NavIcon name={item.key} color={color} />
-              <Text style={[styles.label, active ? styles.labelActive : styles.labelInactive]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {items.map((item) => (
+          <NavItem
+            key={item.key}
+            item={item}
+            active={item.key === currentKey}
+            onPress={() => onPress(item.key)}
+          />
+        ))}
       </View>
     </View>
   );
@@ -116,11 +165,7 @@ const styles = StyleSheet.create({
     height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
     position: 'relative',
-  },
-  itemPressed: {
-    opacity: 0.7,
   },
   dot: {
     position: 'absolute',

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import AnimatedPressable from '../components/AnimatedPressable';
 import AppShell from '../components/AppShell';
+import FadeSlideIn from '../components/FadeSlideIn';
 import StatusDetailsModal from '../components/StatusDetailsModal';
 import StatusPill from '../components/StatusPill';
 import { getDashboardSummary } from '../engine/dashboardEngine';
@@ -116,91 +118,95 @@ export default function CareerDashboardScreen({
       }}
     >
       {/* Header */}
-      <View style={styles.header}>
-        <View style={[styles.headerMonogram, { backgroundColor: myColor }]}>
-          <Text style={styles.headerMonogramText}>{myCode}</Text>
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.headerTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
-          <Text style={styles.headerMeta}>
-            Coach {coachLastName} · S{dashboardSummary.currentSeason} · Wk {dashboardSummary.currentWeek}
-          </Text>
-        </View>
-        <Pressable onPress={onReturnToMenu} style={styles.menuBtn}>
-          <View style={[styles.menuDot, { marginBottom: 2.5 }]} />
-          <View style={styles.menuDot} />
-          <View style={[styles.menuDot, { marginTop: 2.5 }]} />
-        </Pressable>
-      </View>
-
-      {/* Context strip */}
-      <View style={styles.contextStrip}>
-        <View style={styles.contextStat}>
-          <Text style={styles.contextLabel}>Record</Text>
-          <Text style={styles.contextValue}>{record.wins}–{record.losses}</Text>
-        </View>
-        <View style={styles.contextStat}>
-          <Text style={styles.contextLabel}>Standing</Text>
-          <Text style={styles.contextValue}>{standingText}</Text>
-        </View>
-      </View>
-
-      {/* Next Game hero */}
-      <View style={styles.section}>
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>Next Game · Week {dashboardSummary.currentWeek}</Text>
-          <Pressable onPress={onOpenWeeklySummary}>
-            <Text style={styles.sectionAction}>Weekly Hub →</Text>
+      <FadeSlideIn delay={0}>
+        <View style={styles.header}>
+          <View style={[styles.headerMonogram, { backgroundColor: myColor }]}>
+            <Text style={styles.headerMonogramText}>{myCode}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.headerTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
+            <Text style={styles.headerMeta}>
+              Coach {coachLastName} · S{dashboardSummary.currentSeason} · Wk {dashboardSummary.currentWeek}
+            </Text>
+          </View>
+          <Pressable onPress={onReturnToMenu} style={styles.menuBtn}>
+            <View style={[styles.menuDot, { marginBottom: 2.5 }]} />
+            <View style={styles.menuDot} />
+            <View style={[styles.menuDot, { marginTop: 2.5 }]} />
           </Pressable>
         </View>
-        <View style={styles.heroCard}>
-          {upcomingGame ? (
-            <>
-              <View style={styles.scoreboard}>
-                <View style={styles.scoreTeam}>
-                  <View style={[styles.scoreMonogram, { backgroundColor: myColor }]}>
-                    <Text style={styles.scoreMonogramText}>{myCode}</Text>
-                  </View>
-                  <Text style={styles.scoreTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
-                  <Text style={styles.scoreTeamLabel}>{isHomeGame ? 'Home' : 'Away'}</Text>
-                </View>
-                <Text style={styles.vsLabel}>vs</Text>
-                <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
-                  <View style={[styles.scoreMonogram, { backgroundColor: C.bg3 }]}>
-                    <Text style={styles.scoreMonogramText}>{monogram(upcomingGame.opponentTeamName)}</Text>
-                  </View>
-                  <Text style={[styles.scoreTeamName, { textAlign: 'right' }]} numberOfLines={1}>{upcomingGame.opponentTeamName}</Text>
-                  <Text style={styles.scoreTeamLabel}>{isHomeGame ? `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}` : `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}`}</Text>
-                </View>
-              </View>
 
-              <View style={styles.statusPillRow}>
-                <StatusPill
-                  label={rotationReady ? 'Rotation Ready' : 'Rotation Needed'}
-                  tone={rotationReady ? 'success' : 'warning'}
-                  onPress={() => setActiveStatusDetail('rotation')}
-                />
-                <StatusPill
-                  label={planReady ? 'Game Plan Saved' : 'Game Plan Needed'}
-                  tone={planReady ? 'success' : 'warning'}
-                  onPress={() => setActiveStatusDetail('gamePlan')}
-                />
-                <StatusPill label={upcomingGame.isHomeGame ? 'Home Game' : 'Road Game'} tone="muted" />
-              </View>
-
-              <Pressable onPress={primaryAction.onPress} style={({ pressed }) => [styles.heroCta, pressed && styles.heroCtaPressed]}>
-                <View style={{ gap: 2 }}>
-                  <Text style={styles.heroCtaText}>{primaryAction.label}</Text>
-                  <Text style={styles.heroCtaSub}>{primaryAction.sub}</Text>
-                </View>
-                <View style={{ width: 0, height: 0, borderTopWidth: 5, borderBottomWidth: 5, borderLeftWidth: 8, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.bg0 }} />
-              </Pressable>
-            </>
-          ) : (
-            <Text style={styles.emptyText}>No game scheduled this week.</Text>
-          )}
+        {/* Context strip */}
+        <View style={styles.contextStrip}>
+          <View style={styles.contextStat}>
+            <Text style={styles.contextLabel}>Record</Text>
+            <Text style={styles.contextValue}>{record.wins}–{record.losses}</Text>
+          </View>
+          <View style={styles.contextStat}>
+            <Text style={styles.contextLabel}>Standing</Text>
+            <Text style={styles.contextValue}>{standingText}</Text>
+          </View>
         </View>
-      </View>
+      </FadeSlideIn>
+
+      {/* Next Game hero */}
+      <FadeSlideIn delay={80}>
+        <View style={styles.section}>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Next Game · Week {dashboardSummary.currentWeek}</Text>
+            <Pressable onPress={onOpenWeeklySummary}>
+              <Text style={styles.sectionAction}>Weekly Hub →</Text>
+            </Pressable>
+          </View>
+          <View style={styles.heroCard}>
+            {upcomingGame ? (
+              <>
+                <View style={styles.scoreboard}>
+                  <View style={styles.scoreTeam}>
+                    <View style={[styles.scoreMonogram, { backgroundColor: myColor }]}>
+                      <Text style={styles.scoreMonogramText}>{myCode}</Text>
+                    </View>
+                    <Text style={styles.scoreTeamName} numberOfLines={1}>{dashboardSummary.selectedTeamName}</Text>
+                    <Text style={styles.scoreTeamLabel}>{isHomeGame ? 'Home' : 'Away'}</Text>
+                  </View>
+                  <Text style={styles.vsLabel}>vs</Text>
+                  <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
+                    <View style={[styles.scoreMonogram, { backgroundColor: C.bg3 }]}>
+                      <Text style={styles.scoreMonogramText}>{monogram(upcomingGame.opponentTeamName)}</Text>
+                    </View>
+                    <Text style={[styles.scoreTeamName, { textAlign: 'right' }]} numberOfLines={1}>{upcomingGame.opponentTeamName}</Text>
+                    <Text style={styles.scoreTeamLabel}>{isHomeGame ? `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}` : `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}`}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.statusPillRow}>
+                  <StatusPill
+                    label={rotationReady ? 'Rotation Ready' : 'Rotation Needed'}
+                    tone={rotationReady ? 'success' : 'warning'}
+                    onPress={() => setActiveStatusDetail('rotation')}
+                  />
+                  <StatusPill
+                    label={planReady ? 'Game Plan Saved' : 'Game Plan Needed'}
+                    tone={planReady ? 'success' : 'warning'}
+                    onPress={() => setActiveStatusDetail('gamePlan')}
+                  />
+                  <StatusPill label={upcomingGame.isHomeGame ? 'Home Game' : 'Road Game'} tone="muted" />
+                </View>
+
+                <AnimatedPressable onPress={primaryAction.onPress} style={styles.heroCta}>
+                  <View style={{ gap: 2 }}>
+                    <Text style={styles.heroCtaText}>{primaryAction.label}</Text>
+                    <Text style={styles.heroCtaSub}>{primaryAction.sub}</Text>
+                  </View>
+                  <View style={{ width: 0, height: 0, borderTopWidth: 5, borderBottomWidth: 5, borderLeftWidth: 8, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.bg0 }} />
+                </AnimatedPressable>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>No game scheduled this week.</Text>
+            )}
+          </View>
+        </View>
+      </FadeSlideIn>
 
       <StatusDetailsModal
         visible={activeStatusDetail === 'rotation'}
@@ -235,89 +241,95 @@ export default function CareerDashboardScreen({
       />
 
       {lastResult ? (
-        <View style={styles.sectionFlat}>
-          <View style={styles.boardCard}>
-            <Text style={styles.boardLabel}>Last Result</Text>
-            <Text style={styles.boardGoal}>{lastResult.resultLabel} vs {lastResult.opponentName} · {lastResult.finalScoreLabel}</Text>
+        <FadeSlideIn delay={160}>
+          <View style={styles.sectionFlat}>
+            <View style={styles.boardCard}>
+              <Text style={styles.boardLabel}>Last Result</Text>
+              <Text style={styles.boardGoal}>{lastResult.resultLabel} vs {lastResult.opponentName} · {lastResult.finalScoreLabel}</Text>
+            </View>
           </View>
-        </View>
+        </FadeSlideIn>
       ) : null}
 
       {/* Top Performers */}
       {teamLeaders.leaders.length > 0 ? (
-        <View style={styles.section}>
-          <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>Top Performers</Text>
-            <Pressable onPress={onOpenTeamRoster}>
-              <Text style={styles.sectionAction}>Squad →</Text>
-            </Pressable>
-          </View>
-          <View style={styles.listCard}>
-            {teamLeaders.leaders.slice(0, 3).map((leader, i) => (
-              <Pressable
-                key={leader.key}
-                onPress={() => onOpenPlayerProfile(leader.playerId)}
-                style={[styles.performerRow, i < Math.min(teamLeaders.leaders.length, 3) - 1 && styles.rowBorder]}
-              >
-                <View style={styles.posBadge}>
-                  <Text style={styles.posBadgeText}>{leader.position}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.performerName}>{leader.playerName}</Text>
-                  <Text style={styles.performerStat}>{leader.label}: {leader.value}</Text>
-                </View>
-                <View style={{ width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4, borderLeftWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.text3 }} />
+        <FadeSlideIn delay={160}>
+          <View style={styles.section}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>Top Performers</Text>
+              <Pressable onPress={onOpenTeamRoster}>
+                <Text style={styles.sectionAction}>Squad →</Text>
               </Pressable>
-            ))}
+            </View>
+            <View style={styles.listCard}>
+              {teamLeaders.leaders.slice(0, 3).map((leader, i) => (
+                <Pressable
+                  key={leader.key}
+                  onPress={() => onOpenPlayerProfile(leader.playerId)}
+                  style={[styles.performerRow, i < Math.min(teamLeaders.leaders.length, 3) - 1 && styles.rowBorder]}
+                >
+                  <View style={styles.posBadge}>
+                    <Text style={styles.posBadgeText}>{leader.position}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.performerName}>{leader.playerName}</Text>
+                    <Text style={styles.performerStat}>{leader.label}: {leader.value}</Text>
+                  </View>
+                  <View style={{ width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4, borderLeftWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.text3 }} />
+                </Pressable>
+              ))}
+            </View>
           </View>
-        </View>
+        </FadeSlideIn>
       ) : null}
 
       {/* Recent Weeks */}
       {dashboardSummary.recentTimeline.length > 0 ? (
-        <View style={styles.section}>
-          <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>Recent Weeks</Text>
-            <Pressable onPress={onOpenGameHistory}>
-              <Text style={styles.sectionAction}>History →</Text>
-            </Pressable>
-          </View>
-          <View style={styles.listCard}>
-            {dashboardSummary.recentTimeline.map((item, i) => (
-              <Pressable
-                key={item.id}
-                onPress={() => item.hasCompletedGame && item.gameId ? onOpenPostGameRecap(item.gameId) : onOpenWeeklySummary()}
-                style={[styles.weekRow, i < dashboardSummary.recentTimeline.length - 1 && styles.rowBorder]}
-              >
-                <View style={[
-                  styles.resultBadge,
-                  { backgroundColor: item.resultLabel === 'Win' ? C.successSoft : item.resultLabel === 'Loss' ? C.dangerSoft : C.bg3 },
-                ]}>
-                  <Text style={[
-                    styles.resultBadgeText,
-                    { color: item.resultLabel === 'Win' ? C.success : item.resultLabel === 'Loss' ? C.danger : C.text2 },
-                  ]}>
-                    {item.resultLabel ? item.resultLabel[0] : 'Wk'}
-                  </Text>
-                </View>
-                {item.opponentName ? (
-                  <View style={styles.weekMonogram}>
-                    <Text style={styles.weekMonogramText}>{monogram(item.opponentName)}</Text>
-                  </View>
-                ) : null}
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.weekRowTitle}>
-                    {item.opponentName ? `vs ${item.opponentName}` : item.headline}
-                  </Text>
-                  <Text style={styles.weekRowSub}>Week {item.week}</Text>
-                </View>
-                {item.finalScoreLabel ? (
-                  <Text style={styles.weekScore}>{item.finalScoreLabel}</Text>
-                ) : null}
+        <FadeSlideIn delay={240}>
+          <View style={styles.section}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>Recent Weeks</Text>
+              <Pressable onPress={onOpenGameHistory}>
+                <Text style={styles.sectionAction}>History →</Text>
               </Pressable>
-            ))}
+            </View>
+            <View style={styles.listCard}>
+              {dashboardSummary.recentTimeline.map((item, i) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => item.hasCompletedGame && item.gameId ? onOpenPostGameRecap(item.gameId) : onOpenWeeklySummary()}
+                  style={[styles.weekRow, i < dashboardSummary.recentTimeline.length - 1 && styles.rowBorder]}
+                >
+                  <View style={[
+                    styles.resultBadge,
+                    { backgroundColor: item.resultLabel === 'Win' ? C.successSoft : item.resultLabel === 'Loss' ? C.dangerSoft : C.bg3 },
+                  ]}>
+                    <Text style={[
+                      styles.resultBadgeText,
+                      { color: item.resultLabel === 'Win' ? C.success : item.resultLabel === 'Loss' ? C.danger : C.text2 },
+                    ]}>
+                      {item.resultLabel ? item.resultLabel[0] : 'Wk'}
+                    </Text>
+                  </View>
+                  {item.opponentName ? (
+                    <View style={styles.weekMonogram}>
+                      <Text style={styles.weekMonogramText}>{monogram(item.opponentName)}</Text>
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.weekRowTitle}>
+                      {item.opponentName ? `vs ${item.opponentName}` : item.headline}
+                    </Text>
+                    <Text style={styles.weekRowSub}>Week {item.week}</Text>
+                  </View>
+                  {item.finalScoreLabel ? (
+                    <Text style={styles.weekScore}>{item.finalScoreLabel}</Text>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
           </View>
-        </View>
+        </FadeSlideIn>
       ) : null}
 
       {/* Board Goal */}
@@ -330,22 +342,24 @@ export default function CareerDashboardScreen({
         </View>
       ) : null}
 
-      <View style={styles.sectionFlat}>
-        <View style={styles.quickActionsCard}>
-          <Text style={styles.boardLabel}>Quick Actions</Text>
-          <View style={styles.quickActionsRow}>
-            <Pressable onPress={onOpenRotation} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
-              <Text style={styles.quickActionTitle}>Rotation</Text>
-            </Pressable>
-            <Pressable onPress={prepareOrRecapAction.onPress} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
-              <Text style={styles.quickActionTitle}>{prepareOrRecapAction.label}</Text>
-            </Pressable>
-            <Pressable onPress={onOpenRecruiting} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
-              <Text style={styles.quickActionTitle}>Scouting</Text>
-            </Pressable>
+      <FadeSlideIn delay={240}>
+        <View style={styles.sectionFlat}>
+          <View style={styles.quickActionsCard}>
+            <Text style={styles.boardLabel}>Quick Actions</Text>
+            <View style={styles.quickActionsRow}>
+              <Pressable onPress={onOpenRotation} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+                <Text style={styles.quickActionTitle}>Rotation</Text>
+              </Pressable>
+              <Pressable onPress={prepareOrRecapAction.onPress} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+                <Text style={styles.quickActionTitle}>{prepareOrRecapAction.label}</Text>
+              </Pressable>
+              <Pressable onPress={onOpenRecruiting} style={({ pressed }) => [styles.quickActionTile, pressed ? styles.heroCtaPressed : null]}>
+                <Text style={styles.quickActionTitle}>Scouting</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
+      </FadeSlideIn>
 
       {boardGoal ? (
         <View style={styles.sectionFlat}>
