@@ -1,20 +1,24 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AnimatedPressable from '../components/AnimatedPressable';
 import AppShell from '../components/AppShell';
 import FadeSlideIn from '../components/FadeSlideIn';
 import StatusDetailsModal from '../components/StatusDetailsModal';
 import StatusPill from '../components/StatusPill';
+import { generateBoardConfidenceReport } from '../engine/boardConfidenceEngine';
+import { isTradeWindowOpen } from '../engine/tradeEngine';
+import { buildCapSummary, formatSalary, SALARY_CAP, derivePlayerSalary } from '../engine/financesEngine';
 import { getDashboardSummary } from '../engine/dashboardEngine';
 import { getCompletedGameResultForWeek } from '../engine/scheduleEngine';
 import { getTeamLeaders } from '../engine/teamLeadersEngine';
 import { getCurrentWeekSummary } from '../engine/weeklySimulationEngine';
 import type { CareerSave } from '../models/CareerSave';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
+import { C, FONT_MONO } from '../theme';
+import { getMonogram } from '../utils/formatters';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', successSoft: 'rgba(91,179,137,0.14)', warn: '#E8B14F', warnSoft: 'rgba(232,177,79,0.14)', danger: '#E26060', dangerSoft: 'rgba(226,96,96,0.14)' };
-const FONT_MONO = 'monospace';
 
 interface CareerDashboardScreenProps {
   careerSave: CareerSave;
@@ -33,9 +37,16 @@ interface CareerDashboardScreenProps {
   onOpenOfferQueue: () => void;
   onOpenRecruitingOffers: () => void;
   onOpenWeeklySummary: () => void;
+  onAdvanceWeek: () => void;
   onOpenScheduledGameDetails: () => void;
   onOpenPlayerProfile: (playerId: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
+  onOpenAwards?: () => void;
+  onOpenPlayoffs?: () => void;
+  onOpenTrades?: () => void;
+  onOpenFinances?: () => void;
+  onStartPlayoffs?: () => void;
+  onStartNewSeason?: () => void;
   onReturnToMenu: () => void;
   statusMessage?: string | null;
 }
@@ -48,9 +59,6 @@ const bottomNavItems = [
   { key: 'league', label: 'League' },
 ];
 
-function monogram(name: string): string {
-  return name.slice(0, 3).toUpperCase();
-}
 
 export default function CareerDashboardScreen({
   careerSave,
@@ -69,12 +77,21 @@ export default function CareerDashboardScreen({
   onOpenOfferQueue,
   onOpenRecruitingOffers,
   onOpenWeeklySummary,
+  onAdvanceWeek,
   onOpenScheduledGameDetails,
   onOpenPlayerProfile,
   onOpenLegacyPrototype,
+  onOpenAwards,
+  onOpenPlayoffs,
+  onStartPlayoffs,
+  onStartNewSeason,
+  onOpenRelegation,
+  onOpenTrades,
+  onOpenFinances,
   onReturnToMenu,
   statusMessage,
 }: CareerDashboardScreenProps) {
+  const insets = useSafeAreaInsets();
   const dashboardSummary = getDashboardSummary(careerSave);
   const teamLeaders = getTeamLeaders(careerSave);
   const weeklySummary = getCurrentWeekSummary(careerSave);
@@ -86,13 +103,14 @@ export default function CareerDashboardScreen({
   const planReady = Boolean(weeklySummary.weeklyContext.selectedGamePlan);
   const [activeStatusDetail, setActiveStatusDetail] = useState<'rotation' | 'gamePlan' | null>(null);
   const gameCompleted = Boolean(completedGame || upcomingGame?.played || upcomingGame?.status === 'completed');
-  const myCode = monogram(dashboardSummary.selectedTeamName);
+  const myCode = getMonogram(dashboardSummary.selectedTeamName);
   const myColor = selectedTeam?.primaryColor || C.bg3;
   const record = dashboardSummary.recordSummary;
   const standingText = record.standingLabel.includes(' · ')
     ? record.standingLabel.split(' · ')[0]
     : '—';
   const boardGoal = dashboardSummary.boardExpectations[0] || null;
+  const boardReport = generateBoardConfidenceReport(careerSave);
   const coachLastName = dashboardSummary.coachName.split(' ').slice(-1)[0];
   const isHomeGame = upcomingGame?.isHomeGame ?? true;
   const primaryAction = !gameCompleted
@@ -119,7 +137,7 @@ export default function CareerDashboardScreen({
     >
       {/* Header */}
       <FadeSlideIn delay={0}>
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
           <View style={[styles.headerMonogram, { backgroundColor: myColor }]}>
             <Text style={styles.headerMonogramText}>{myCode}</Text>
           </View>
@@ -172,7 +190,7 @@ export default function CareerDashboardScreen({
                   <Text style={styles.vsLabel}>vs</Text>
                   <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
                     <View style={[styles.scoreMonogram, { backgroundColor: C.bg3 }]}>
-                      <Text style={styles.scoreMonogramText}>{monogram(upcomingGame.opponentTeamName)}</Text>
+                      <Text style={styles.scoreMonogramText}>{getMonogram(upcomingGame.opponentTeamName)}</Text>
                     </View>
                     <Text style={[styles.scoreTeamName, { textAlign: 'right' }]} numberOfLines={1}>{upcomingGame.opponentTeamName}</Text>
                     <Text style={styles.scoreTeamLabel}>{isHomeGame ? `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}` : `OVR ${Math.round(upcomingGame.opponentRosterStrength || 0) || '—'}`}</Text>
@@ -193,10 +211,10 @@ export default function CareerDashboardScreen({
                   <StatusPill label={upcomingGame.isHomeGame ? 'Home Game' : 'Road Game'} tone="muted" />
                 </View>
 
-                <AnimatedPressable onPress={primaryAction.onPress} style={styles.heroCta}>
+                <AnimatedPressable onPress={completedGame ? onAdvanceWeek : primaryAction.onPress} style={styles.heroCta}>
                   <View style={{ gap: 2 }}>
-                    <Text style={styles.heroCtaText}>{primaryAction.label}</Text>
-                    <Text style={styles.heroCtaSub}>{primaryAction.sub}</Text>
+                    <Text style={styles.heroCtaText}>{completedGame ? 'Advance Week' : primaryAction.label}</Text>
+                    <Text style={styles.heroCtaSub}>{completedGame ? 'Continue to next fixture' : primaryAction.sub}</Text>
                   </View>
                   <View style={{ width: 0, height: 0, borderTopWidth: 5, borderBottomWidth: 5, borderLeftWidth: 8, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: C.bg0 }} />
                 </AnimatedPressable>
@@ -313,7 +331,7 @@ export default function CareerDashboardScreen({
                   </View>
                   {item.opponentName ? (
                     <View style={styles.weekMonogram}>
-                      <Text style={styles.weekMonogramText}>{monogram(item.opponentName)}</Text>
+                      <Text style={styles.weekMonogramText}>{getMonogram(item.opponentName)}</Text>
                     </View>
                   ) : null}
                   <View style={{ flex: 1 }}>
@@ -342,6 +360,97 @@ export default function CareerDashboardScreen({
         </View>
       ) : null}
 
+      {/* Playoffs CTA */}
+      {careerSave.state.playoffBracket && onOpenPlayoffs ? (
+        <FadeSlideIn delay={200}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onOpenPlayoffs} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>
+                {careerSave.state.playoffBracket.currentRound === 'complete' ? 'PLAYOFFS — FINALIZADO' : 'PLAYOFFS EN CURSO'}
+              </Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>
+                {careerSave.state.playoffBracket.champion
+                  ? `Campeón: ${careerSave.state.playoffBracket.champion.teamName}`
+                  : 'Ver cuadro y jugar tu serie →'}
+              </Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : careerSave.state.seasonPhase === 'awardsAndSigning' && onStartPlayoffs ? (
+        <FadeSlideIn delay={200}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onStartPlayoffs} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>PLAYOFFS</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>La temporada regular ha terminado. ¡Comienza los playoffs!</Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>Generar cuadro →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
+      {careerSave.state.seasonAwards && onOpenAwards ? (
+        <FadeSlideIn delay={200}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onOpenAwards} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>SEASON AWARDS</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>End-of-season honours are ready — view MVP, DPOY, All-ACB teams and more.</Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>View Awards →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
+      {isTradeWindowOpen(careerSave) && onOpenTrades ? (
+        <FadeSlideIn delay={205}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onOpenTrades} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>MERCADO DE FICHAJES</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>Trade window open · Deadline: Week 20</Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>Propose a trade →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
+            {onOpenFinances ? (
+        <FadeSlideIn delay={207}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onOpenFinances} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>FINANCES</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>Payroll, cap space & contract extensions</Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>View budget →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
+            {careerSave.state.seasonPhase === 'offSeason' && careerSave.state.relegationResult && onOpenRelegation ? (
+        <FadeSlideIn delay={210}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onOpenRelegation} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>ASCENSOS Y DESCENSOS</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>
+                {careerSave.state.relegationResult.relegatedTeamNames.join(' y ')} descienden.
+                {' '}{careerSave.state.relegationResult.promotedTeamNames.join(' y ')} ascienden.
+              </Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>Ver resultados →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
+      {careerSave.state.seasonPhase === 'offSeason' && onStartNewSeason ? (
+        <FadeSlideIn delay={220}>
+          <View style={styles.sectionFlat}>
+            <Pressable onPress={onStartNewSeason} style={({ pressed }) => [styles.boardCard, pressed && { opacity: 0.75 }]}>
+              <Text style={[styles.boardLabel, { color: C.accent }]}>TEMPORADA {careerSave.state.season + 1}</Text>
+              <Text style={[styles.boardGoal, { marginTop: 2 }]}>Los playoffs han concluido. ¡Prepárate para la nueva temporada!</Text>
+              <Text style={[styles.boardLabel, { color: C.accent, marginTop: 6 }]}>Iniciar nueva temporada →</Text>
+            </Pressable>
+          </View>
+        </FadeSlideIn>
+      ) : null}
+
       <FadeSlideIn delay={240}>
         <View style={styles.sectionFlat}>
           <View style={styles.quickActionsCard}>
@@ -361,20 +470,38 @@ export default function CareerDashboardScreen({
         </View>
       </FadeSlideIn>
 
-      {boardGoal ? (
-        <View style={styles.sectionFlat}>
-          <View style={styles.boardCard}>
-            <Text style={styles.boardLabel}>Board Target</Text>
-            <Text style={styles.boardGoal}>{boardGoal}</Text>
+      <View style={styles.sectionFlat}>
+        <View style={styles.boardCard}>
+          <View style={styles.boardConfidenceHeader}>
+            <Text style={styles.boardLabel}>Board Confidence</Text>
+            <View style={[styles.boardBadge, {
+              backgroundColor: boardReport.level === 'secure' ? C.successSoft
+                : boardReport.level === 'comfortable' ? C.accentSoft
+                : boardReport.level === 'pressure' ? C.warnSoft
+                : C.dangerSoft,
+            }]}>
+              <Text style={[styles.boardBadgeText, {
+                color: boardReport.level === 'secure' ? C.success
+                  : boardReport.level === 'comfortable' ? C.accent
+                  : boardReport.level === 'pressure' ? C.warn
+                  : C.danger,
+              }]}>{boardReport.label.toUpperCase()}</Text>
+            </View>
           </View>
+          {boardReport.messages.slice(0, 2).map((msg, i) => (
+            <Text key={i} style={styles.boardConfidenceMsg}>{msg}</Text>
+          ))}
+          {boardGoal ? (
+            <Text style={[styles.boardConfidenceMsg, { color: C.text2, marginTop: 4 }]}>Target: {boardGoal}</Text>
+          ) : null}
         </View>
-      ) : null}
+      </View>
     </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 54, paddingBottom: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 4 },
   headerMonogram: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerMonogramText: { color: '#fff', fontSize: 13, fontWeight: '700', fontFamily: FONT_MONO, letterSpacing: 0.5 },
   headerTeamName: { color: C.text0, fontSize: 18, fontWeight: '600', letterSpacing: 0 },
@@ -416,15 +543,22 @@ const styles = StyleSheet.create({
   resultBadgeText: { fontFamily: FONT_MONO, fontWeight: '600', fontSize: 12 },
   weekMonogram: { width: 26, height: 26, borderRadius: 7, backgroundColor: C.bg3, alignItems: 'center', justifyContent: 'center' },
   weekMonogramText: { color: C.text2, fontSize: 9, fontWeight: '700', fontFamily: FONT_MONO },
-  weekRowTitle: { color: C.text0, fontSize: 13, fontWeight: '500' },
-  weekRowSub: { color: C.text2, fontSize: 11, marginTop: 1 },
-  weekScore: { color: C.text1, fontFamily: FONT_MONO, fontSize: 13 },
-  boardCard: { backgroundColor: C.bg1, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  boardLabel: { color: C.text2, fontSize: 11, fontFamily: FONT_MONO, letterSpacing: 0.6, textTransform: 'uppercase' },
-  boardGoal: { color: C.text0, fontSize: 13, fontWeight: '500' },
-  quickActionsCard: { backgroundColor: C.bg1, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  weekRowTitle: { color: C.text0, fontSize: 13, fontWeight: '500', flex: 1 },
+  weekRowSub: { color: C.text2, fontSize: 10, fontFamily: FONT_MONO, letterSpacing: 0.3, marginTop: 1 },
+  weekScore: { color: C.text1, fontSize: 12, fontFamily: FONT_MONO, fontWeight: '600' },
+  boardCard: { backgroundColor: C.bg1, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 16 },
+  boardLabel: { color: C.text2, fontSize: 10, fontFamily: FONT_MONO, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: '700', marginBottom: 6 },
+  boardGoal: { color: C.text0, fontSize: 14, fontWeight: '500' },
+  boardConfidenceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  boardConfidenceMsg: { color: C.text1, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  boardBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  boardBadgeText: { fontSize: 10, fontFamily: FONT_MONO, fontWeight: '700', letterSpacing: 0.5 },
+  quickActionsCard: { backgroundColor: C.bg1, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 16, gap: 10 },
   quickActionsRow: { flexDirection: 'row', gap: 8 },
   quickActionTile: { flex: 1, backgroundColor: C.bg2, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   quickActionTitle: { color: C.text0, fontSize: 12, fontWeight: '600' },
   emptyText: { color: C.text1, fontSize: 13, lineHeight: 20, padding: 16 },
+  awardsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  awardBadge: { backgroundColor: C.accentSoft, borderRadius: 8, borderWidth: 1, borderColor: C.accent, paddingHorizontal: 8, paddingVertical: 4 },
+  awardBadgeText: { color: C.accent, fontSize: 10, fontFamily: FONT_MONO, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
 });

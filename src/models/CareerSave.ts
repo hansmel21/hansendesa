@@ -7,6 +7,12 @@ import type { RecruitingAgent, RecruitingStateSnapshot, ScoutingMission } from '
 import type { DefensiveSchemeId, LeagueLevel, OffensiveSchemeId } from './Ratings';
 import type { ProjectedGamePlan, ScheduledGame } from './Schedule';
 import type { Team } from './Team';
+import type { SeasonAwardsResult } from '../engine/seasonAwardsEngine';
+import type { SeasonPhase } from '../engine/seasonEngine';
+import type { RelegationResult } from '../engine/relegationEngine';
+import type { TradeRecord } from '../engine/tradeEngine';
+import type { PlayerExtensionOffer } from '../engine/financesEngine';
+import type { PlayoffBracket } from './Playoff';
 
 export type WeeklySummaryRotationStatus = 'missing' | 'warning' | 'ready';
 
@@ -72,6 +78,12 @@ export interface CareerRuntimeState {
     boardExpectations: string[];
     jobSecurity: string;
   };
+  seasonPhase?: SeasonPhase;
+  seasonAwards?: SeasonAwardsResult | null;
+  playoffBracket?: PlayoffBracket | null;
+  relegationResult?: RelegationResult | null;
+  tradeHistory?: TradeRecord[];
+  extensionOffers?: PlayerExtensionOffer[];
 }
 
 export interface CareerSaveMetadata {

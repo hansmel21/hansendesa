@@ -26,7 +26,17 @@ export const SCOUTING_TARGET_TYPES: ScoutingTargetType[] = [
   'Immediate contributors',
 ];
 
+export const MAX_SCOUTS = 3;
+
 export function hireScout(careerSave: CareerSave, scoutId: string) {
+  const currentAgents = careerSave.state.recruitingAgents || [];
+  if (currentAgents.length >= MAX_SCOUTS) {
+    return {
+      ok: false,
+      message: `You already have the maximum of ${MAX_SCOUTS} scouts. Release one before hiring another.`,
+      nextCareerSave: careerSave,
+    };
+  }
   const available = getAvailableScoutCandidates(careerSave, 6);
   const scout = available.find((entry: { id: string }) => entry.id === scoutId) || null;
   if (!scout) {

@@ -3,6 +3,66 @@ import type { PlayerGameStats, SimpleScheduledGameResult } from '../models/Game'
 import type { Player, SeasonPlayerStats } from '../models/Player';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 
+// Accumulate season box scores into player.seasonStats for the selected team.
+// Called each time the week advances so the roster always reflects year-to-date totals.
+export function applySeasonStatsAccumulation(careerSave: CareerSave): CareerSave {
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  if (!selectedTeam) return careerSave;
+
+  const seasonGames = careerSave.state.completedGames.filter(
+    (g) => g.season === careerSave.state.season
+      && (g.homeTeamId === selectedTeam.id || g.awayTeamId === selectedTeam.id),
+  );
+  if (!seasonGames.length) return careerSave;
+
+  const totalsById = new Map<string, SeasonPlayerStats>();
+  seasonGames.forEach((game) => {
+    (game.playerStats || [])
+      .filter((s) => s.teamId === selectedTeam.id)
+      .forEach((s) => {
+        const t = totalsById.get(s.playerId) || {
+          games: 0, minutes: 0, points: 0, rebounds: 0, assists: 0,
+          steals: 0, blocks: 0, turnovers: 0, fouls: 0,
+          fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0,
+        };
+        t.games += 1;
+        t.minutes += s.minutes;
+        t.points += s.points;
+        t.rebounds += s.rebounds;
+        t.assists += s.assists;
+        t.steals += s.steals;
+        t.blocks += s.blocks;
+        t.turnovers += s.turnovers;
+        t.fouls += s.fouls;
+        t.fgm += s.fgm;
+        t.fga += s.fga;
+        t.tpm += s.threePm;
+        t.tpa += s.threePa;
+        t.ftm += s.ftm;
+        t.fta += s.fta;
+        totalsById.set(s.playerId, t);
+      });
+  });
+
+  const patchPlayer = (p: Player): Player => {
+    const seasonStats = totalsById.get(p.id);
+    return seasonStats ? { ...p, seasonStats } : p;
+  };
+
+  return {
+    ...careerSave,
+    state: {
+      ...careerSave.state,
+      players: careerSave.state.players.map(patchPlayer),
+      teams: careerSave.state.teams.map((team) =>
+        team.id !== selectedTeam.id
+          ? team
+          : { ...team, roster: (team.roster || []).map(patchPlayer) },
+      ),
+    },
+  };
+}
+
 export interface SelectedTeamPlayerSeasonAverages {
   minutes: number;
   points: number;

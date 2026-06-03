@@ -300,3 +300,39 @@ export function simulatePrimaryLeagueCpuGamesForWeek(
     nextCareerSave,
   };
 }
+
+export function simulateSecondaryLeagueCpuGamesForWeek(
+  careerSave: CareerSave,
+  week = careerSave.state.week,
+): CpuWeeklySimulationSummary {
+  const scheduledGames = getSecondaryLeagueScheduleForWeek(careerSave, week);
+  const missingGames = scheduledGames.filter((scheduledGame) => !hasCompletedGameForPair(
+    careerSave.state.completedGames,
+    careerSave.state.season,
+    week,
+    scheduledGame.homeTeamId,
+    scheduledGame.awayTeamId,
+  ));
+
+  const cpuResults = missingGames
+    .map((scheduledGame) => simulateCpuGameResult(
+      careerSave,
+      scheduledGame,
+      createSeededRandom(`${careerSave.id}:${careerSave.state.season}:${week}:${scheduledGame.gameId}:cpu:secondary`),
+    ))
+    .filter((game): game is SimpleScheduledGameResult => Boolean(game));
+
+  const nextCareerSave = cpuResults.length
+    ? updateCareerSaveCompletedGames(careerSave, cpuResults)
+    : careerSave;
+
+  const notableResult = [...cpuResults]
+    .sort((left, right) => Math.abs((right.homeScore - right.awayScore)) - Math.abs((left.homeScore - left.awayScore)))[0]?.summaryText || null;
+
+  return {
+    simulatedGames: cpuResults.length,
+    cpuResults,
+    notableResult,
+    nextCareerSave,
+  };
+}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', line: 'rgba(255,255,255,0.08)', text1: 'rgba(245,245,247,0.66)', accent: '#E76A33' };
 
 export interface AnimatedSegmentedTab<T extends string> {
   key: T;

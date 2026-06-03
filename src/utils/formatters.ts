@@ -31,3 +31,8 @@ export function getInitials(name: string): string {
     .slice(0, 2);
 }
 
+/** Returns a 2-3 character monogram from a team or player name (first 3 chars of first word). */
+export function getMonogram(name: string): string {
+  return (name || '??').trim().slice(0, 3).toUpperCase();
+}
+

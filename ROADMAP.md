@@ -1,5 +1,5 @@
 # Liga Endesa Manager — Master Roadmap
-Last updated: May 31, 2026 — Rotation Polish, Navigation Fixes, Animated Tabs, Status Modals
+Last updated: May 31, 2026 — Audit fixes (Layers A–D), asset plan added, roadmap expanded with season loop, relegation, secondary league, trades, scouting rework
 
 ---
 
@@ -110,6 +110,57 @@ Last updated: May 31, 2026 — Rotation Polish, Navigation Fixes, Animated Tabs,
 
 ---
 
+## VISUAL ASSETS — PLAN
+
+### Player Portraits
+- Stylized silhouette portraits, no facial features — only hair shape, hair color, and skin tone variation
+- ~12 portrait variants covering enough visual variety for any 13-man roster to feel distinct
+- Variants to cover: short hair, medium hair, long hair, bald, buzz cut, curly, afro, high top — across 2–3 skin tone bases
+- Format: **SVG** (scalable at all sizes, color properties can be parameterized per player)
+- Asset location: `assets/players/portrait_01.svg` through `portrait_12.svg`
+- Hook: `Player.avatar` field changes from initials string (`"CG"`) to portrait key (`"portrait_03"`)
+- Fallback: if asset missing, render current initials monogram
+- Used in: Player Profile (large), Team Hub roster rows (small), Rotation cards (small), Recruit Profile (large), Recruiting list (small)
+
+### Coach Portrait
+- Same stylized silhouette approach — suit/jacket instead of jersey
+- 3–5 variants (different hair styles, suit color)
+- Format: **SVG**
+- Asset location: `assets/coaches/coach_01.svg` through `coach_05.svg`
+- Hook: `Coach` model gets optional `portrait?: string` field
+- Used in: Weekly Summary board confidence section, New Coach screen, Coach preferences screen
+
+### Team Logos (~28 total)
+- 18 primary league + ~10 secondary league team crests
+- Format: **PNG @3x** (team logos tend to be complex — PNG avoids SVG rendering issues with gradients/shadows)
+- Asset location: `assets/teams/{teamId}.png` (e.g., `team_barcelona.png`)
+- Hook: `getTeamLogoSource(teamId)` util — falls back to colored monogram
+- Used in: Dashboard header, League Table, Weekly Summary, Scheduled Game, Simulate Game, Post-Game Recap, Game History, Weekly Roundup
+
+### App Icon
+- 1024×1024 PNG — Expo auto-generates all platform sizes from this
+- Asset location: `assets/app/icon.png`
+- Android adaptive icon foreground layer: 1024×1024 PNG (background color already set to `#07090F` in app.json)
+- Format: **PNG**
+
+### Splash Screen
+- 1284×2778 PNG (iPhone 14 Pro Max resolution — Expo scales down)
+- Dark background (#08080A), centered logo mark
+- Asset location: `assets/app/splash.png`
+- Format: **PNG**
+
+### League Badge
+- Liga Endesa style badge/trophy mark — used in League Table header and season standings
+- Format: **SVG** (single color/outlined, scales perfectly at any badge size)
+- Asset location: `assets/app/league_badge.svg`
+
+### Court Illustration
+- Top-down or isometric basketball court — used as background/framing in Simulate Game screen
+- Format: **SVG** (line-based court diagram scales perfectly)
+- Asset location: `assets/app/court.svg`
+
+---
+
 ## REMAINING UI CLEANUP
 - [ ] Remaining cleanup is now mostly polish, not layout rewiring:
   - Board Targets deeper interaction and visual hierarchy
@@ -134,6 +185,20 @@ Last updated: May 31, 2026 — Rotation Polish, Navigation Fixes, Animated Tabs,
 - [x] SimulateGameScreen: separate simulate tab experience (scoreboard + play-by-play feed)
 
 ---
+
+## SCOUTING REWORK (PRIORITY)
+- [ ] **Current state:** recruiting system is too direct-offer/contact-heavy — users can immediately target and contact players without any discovery phase. This breaks immersion and removes strategy.
+- [ ] **Target state:** full scout-driven fog of war. Players are unknown until a scout finds them. Offer flow only unlocks after sufficient scouting confidence.
+- [ ] Rework phases:
+  1. Rebuild scout assignment engine — scouts work over multiple weeks, gradually revealing player attributes
+  2. Discovery phase: only Name + Position visible at first; OVR/ratings reveal progressively
+  3. Board system: players only appear on recruiting board after being discovered
+  4. Contact/offer unlocks only after scouting confidence crosses a threshold (e.g., 60%)
+  5. Full scouting report (all ratings visible) requires high confidence or a scout specialist
+  6. Regional scouting assignments (Spain, Europe, South America, etc.) — scouts find players in assigned regions only
+  7. CPU teams also scout — creates competition for top players
+- [ ] Current direct-offer UI screens remain but are gated behind discovery state
+- [ ] Scouting rework is a prerequisite for the trade system and secondary league player pool
 
 ## RECRUITING DIRECTION CORRECTION
 - [ ] The current recruiting system became too direct-offer/contact-heavy. Long-term recruiting should be rebuilt around scouts and assignments.
@@ -425,6 +490,59 @@ Last updated: May 31, 2026 — Rotation Polish, Navigation Fixes, Animated Tabs,
 - [x] Native selected-team quick simulation now generates and saves a simple final result for the current scheduled game
 - [ ] Final score / team stats / player box / play-by-play visibility toggles
 - [ ] Season-end: wipe game data, keep records + player season averages
+
+---
+
+## SEASON END LOOP & OFFSEASON
+
+### End-of-Season Sequence (planned)
+- [ ] Week 34: regular season ends — standings lock, playoff bracket seeds assigned
+- [ ] Weeks 35–38: playoff bracket (top 8 teams, best-of-4 series, 4 weeks of games)
+- [ ] After playoffs: champion crowned, season awards generated (MVP, best record, etc.)
+- [ ] Offseason begins: player contracts expire, free agent pool opens
+- [ ] Signing period (5 weeks): user can sign free agents, extend existing contracts, release players
+- [ ] CPU teams also sign/release players during offseason — rosters change season to season
+- [ ] End of offseason: rosters lock, new season seeds (week 1, new schedule generated)
+- [ ] Player development pass runs at season end (age increases, ratings change based on performance + potential)
+- [ ] Board confidence resets for new season; job security re-evaluated vs target
+- [ ] Season stats archive: previous season stats stored, current season stats wiped
+
+### Relegation & Promotion
+- [ ] Bottom 2 primary league teams relegated to secondary at season end
+- [ ] Top 2 secondary league teams promoted to primary at season end
+- [ ] If user's team is relegated: career continues in secondary league (different schedule, weaker opponents, harder to recruit)
+- [ ] If user's team is promoted (from secondary): career continues in primary — harder games, bigger budget expectations
+- [ ] Relegated/promoted teams carry their roster; CPU teams get basic re-seeded rosters
+- [ ] Board confidence takes a major hit for relegation; gets a boost for promotion
+
+---
+
+## SECONDARY LEAGUE EXPANSION
+- [ ] Secondary league currently generates placeholder CPU results but has no depth
+- [ ] Full secondary league expansion needed:
+  - Complete team roster seeds for all secondary teams (currently thin)
+  - Secondary league schedule generation (round-robin, 34 weeks)
+  - CPU simulation for secondary games (same lightweight sim as primary)
+  - Secondary league table and standings screen
+  - Weekly roundup for secondary league
+  - Scouting secondary league players as a distinct region/assignment
+- [ ] Secondary league teams should feel meaningfully weaker than primary (lower ratings, less prestige, smaller budgets)
+- [ ] Secondary league game results affect player season stats and form the same way primary does
+
+---
+
+## PLAYER TRADES
+- [ ] Trade system planned for after scouting rework is complete
+- [ ] Trade flow:
+  1. Browse other teams' rosters for trade targets
+  2. Propose trade (player + possible sweetener: budget/draft pick placeholder)
+  3. CPU team evaluates using interest logic (ratings, fit, salary, need)
+  4. CPU accepts / counters / rejects
+  5. Trade executes: rosters swap immediately, contracts transfer
+- [ ] Trade window: open only during season (weeks 1–30), closed during playoffs and signing period
+- [ ] Trade value logic: based on player OVR, age, contract length, positional need
+- [ ] User can only receive players that fit within their salary cap
+- [ ] CPU teams also trade with each other (simulated in background) — rosters feel dynamic
 
 ---
 

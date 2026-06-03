@@ -25,6 +25,7 @@ import {
   type RecruitSortKey,
 } from '../engine/recruitingHubEngine';
 import { getLatestRecruitingBoardUpdates, getRecruitingBoardSummaryCounts } from '../engine/recruitingReadinessEngine';
+import { getCommittedOffers } from '../engine/commitmentEngine';
 import type { CareerSave } from '../models/CareerSave';
 
 interface RecruitingScreenProps {
@@ -42,7 +43,8 @@ interface RecruitingScreenProps {
   onOpenRecruitingPursuit: () => void;
   onOpenOfferQueue: () => void;
   onOpenRecruitingOffers: () => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenSignings: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -107,6 +109,7 @@ export default function RecruitingScreen({
   onOpenRecruitingPursuit,
   onOpenOfferQueue,
   onOpenRecruitingOffers,
+  onOpenSignings,
   onOpenLegacyPrototype,
   statusMessage,
 }: RecruitingScreenProps) {
@@ -120,6 +123,7 @@ export default function RecruitingScreen({
   const offerQueueSummary = useMemo(() => buildOfferQueueSummary(careerSave), [careerSave]);
   const decisionStageSummary = useMemo(() => getDecisionStageSummary(careerSave), [careerSave]);
   const latestBoardUpdates = useMemo(() => getLatestRecruitingBoardUpdates(careerSave, 3), [careerSave]);
+  const committedOffers = useMemo(() => getCommittedOffers(careerSave), [careerSave]);
 
   if (!recruitingHub) {
     return (
@@ -219,6 +223,13 @@ export default function RecruitingScreen({
               status={decisionStageSummary.offersNearDecisionCount ? 'Close' : 'Track'}
               statusTone={decisionStageSummary.offersNearDecisionCount ? 'warn' : 'muted'}
               onPress={onOpenRecruitingOffers}
+            />
+            <NavRow
+              title="Signings"
+              sub={committedOffers.length ? `${committedOffers.length} committed · ready to sign` : 'No pending commitments'}
+              status={committedOffers.length ? `${committedOffers.length}` : '0'}
+              statusTone={committedOffers.length ? 'success' : 'muted'}
+              onPress={onOpenSignings}
               last
             />
           </ReferenceCard>
@@ -267,7 +278,7 @@ export default function RecruitingScreen({
 
           <View style={styles.actionStack}>
             <PrimaryButton label="Review Recruiting Board" sub="Priority, readiness, and comparison" onPress={onOpenRecruitingBoard} />
-            <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+            {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
           </View>
         </>
       ) : (

@@ -13,7 +13,7 @@ interface TeamStatsScreenProps {
   onBackToDashboard: () => void;
   onBackToRoster: () => void;
   onOpenPlayerProfile: (playerId: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -71,7 +71,7 @@ export default function TeamStatsScreen({
         <Card title="Actions">
           <Button label="Back To Team Roster" onPress={onBackToRoster} />
           <Button label="Back To Dashboard" onPress={onBackToDashboard} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
+          {__DEV__ && <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />}
         </Card>
 
         {statusMessage ? (

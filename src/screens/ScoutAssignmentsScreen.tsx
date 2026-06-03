@@ -18,6 +18,16 @@ interface ScoutAssignmentsScreenProps {
   statusMessage?: string | null;
 }
 
+const TARGET_DESCRIPTIONS: Record<ScoutingTargetType, string> = {
+  'Youth prospects': 'Mayor probabilidad de encontrar jugadores sub-21 con potencial de desarrollo.',
+  'Professional players': 'Centrado en jugadores experimentados listos para contribuir inmediatamente.',
+  'Specific position': 'Sesga los resultados hacia jugadores que encajan en una posición concreta.',
+  'Specific archetype': 'Busca perfiles con arquetipos concretos (base director, escolta anotador, etc.).',
+  'Hidden gems': 'Aumenta las posibilidades de descubrir talentos infravalorados en ligas secundarias.',
+  'High-potential players': 'Mayor peso en jugadores con alto techo de desarrollo, aunque tarden en madurar.',
+  'Immediate contributors': 'Prioriza jugadores con impacto inmediato sobre el alto potencial.',
+};
+
 const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'team', label: 'Team' },
@@ -37,14 +47,21 @@ export default function ScoutAssignmentsScreen({
   statusMessage,
 }: ScoutAssignmentsScreenProps) {
   const missions = careerSave.state.scoutingMissions || [];
+  const activeMissions = missions.filter((m) => m.status === 'active');
   const scouts = careerSave.state.recruitingAgents || [];
   const availableScouts = useMemo(
-    () => scouts.filter((scout) => !missions.some((mission) => mission.agentId === scout.id && mission.status !== 'completed')),
-    [missions, scouts],
+    () => scouts.filter((scout) => !activeMissions.some((mission) => mission.agentId === scout.id)),
+    [activeMissions, scouts],
   );
-  const [selectedScoutId, setSelectedScoutId] = useState<string | null>(availableScouts[0]?.id || null);
+
+  const [selectedScoutId, setSelectedScoutId] = useState<string | null>(availableScouts[0]?.id ?? null);
   const [selectedRegion, setSelectedRegion] = useState<ScoutingRegion>('Spain Primary League');
   const [selectedTargetType, setSelectedTargetType] = useState<ScoutingTargetType>('High-potential players');
+
+  const noScouts = scouts.length === 0;
+  const allBusy = !noScouts && availableScouts.length === 0;
+  const canCreate = !noScouts && !allBusy && selectedScoutId !== null;
+  const discovered = careerSave.state.recruitingState?.discoveredRecruitIds?.length || 0;
 
   return (
     <AppShell
@@ -59,90 +76,138 @@ export default function ScoutAssignmentsScreen({
         if (key === 'league') onOpenLeague();
       }}
     >
-      <ReferenceTopBar title="Assignments" eyebrow="Scouting Missions" onBack={onBackToScouting} />
+      <ReferenceTopBar title="Misiones de scouting" eyebrow="Asignaciones" onBack={onBackToScouting} />
 
       <View style={styles.metricRow}>
-        <MetricTile value={missions.length} label="Active" />
-        <MetricTile value={scouts.length} label="Scouts" />
-        <MetricTile value={careerSave.state.recruitingState?.discoveredRecruitIds.length || 0} label="Discovered" accent />
+        <MetricTile value={activeMissions.length} label="Activas" />
+        <MetricTile value={availableScouts.length} label="Disponibles" />
+        <MetricTile value={discovered} label="Descubiertos" accent />
       </View>
 
-      <SectionTitle>Create Assignment</SectionTitle>
-      <ReferenceCard>
-        <Text style={styles.label}>Scout</Text>
-        <View style={styles.choiceWrap}>
-          {availableScouts.length ? availableScouts.map((scout) => {
-            const active = scout.id === selectedScoutId;
-            return (
-              <Pressable key={scout.id} onPress={() => setSelectedScoutId(scout.id)} style={[styles.choiceChip, active ? styles.choiceChipActive : null]}>
-                <Text style={[styles.choiceText, active ? styles.choiceTextActive : null]}>{scout.name}</Text>
-              </Pressable>
-            );
-          }) : (
-            <Text style={styles.placeholder}>Hire a scout first.</Text>
-          )}
-        </View>
+      {/* Create assignment form */}
+      <SectionTitle>Nueva misión</SectionTitle>
 
-        <Text style={styles.label}>Region</Text>
-        <View style={styles.choiceWrap}>
-          {SCOUTING_REGIONS.map((region) => {
-            const active = region === selectedRegion;
-            return (
-              <Pressable key={region} onPress={() => setSelectedRegion(region)} style={[styles.choiceChip, active ? styles.choiceChipActive : null]}>
-                <Text style={[styles.choiceText, active ? styles.choiceTextActive : null]}>{region}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {noScouts ? (
+        <ReferenceCard>
+          <Text style={styles.emptyTitle}>Sin exploradores</Text>
+          <Text style={styles.emptyText}>
+            Primero contrata un explorador en la pestaña "Explorador". Sin staff no puedes crear misiones.
+          </Text>
+        </ReferenceCard>
+      ) : allBusy ? (
+        <ReferenceCard>
+          <Text style={styles.emptyTitle}>Todos en misión</Text>
+          <Text style={styles.emptyText}>
+            Todos tus exploradores tienen una asignación activa. Avanza semanas para que completen su misión o espera a que termine el período de exploración.
+          </Text>
+        </ReferenceCard>
+      ) : (
+        <ReferenceCard>
+          {/* Scout selector */}
+          <Text style={styles.label}>Explorador</Text>
+          <View style={styles.chipRow}>
+            {availableScouts.map((scout) => {
+              const active = scout.id === selectedScoutId;
+              return (
+                <Pressable
+                  key={scout.id}
+                  onPress={() => setSelectedScoutId(scout.id)}
+                  style={[styles.chip, active ? styles.chipActive : null]}
+                >
+                  <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{scout.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-        <Text style={styles.label}>Target</Text>
-        <View style={styles.choiceWrap}>
-          {SCOUTING_TARGET_TYPES.map((type) => {
-            const active = type === selectedTargetType;
-            return (
-              <Pressable key={type} onPress={() => setSelectedTargetType(type)} style={[styles.choiceChip, active ? styles.choiceChipActive : null]}>
-                <Text style={[styles.choiceText, active ? styles.choiceTextActive : null]}>{type}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          {/* Region selector */}
+          <Text style={styles.label}>Región</Text>
+          <View style={styles.chipRow}>
+            {SCOUTING_REGIONS.map((region) => {
+              const active = region === selectedRegion;
+              return (
+                <Pressable
+                  key={region}
+                  onPress={() => setSelectedRegion(region)}
+                  style={[styles.chip, active ? styles.chipActive : null]}
+                >
+                  <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{region}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-        <Pressable
-          onPress={() => {
-            if (!selectedScoutId) return;
-            onCreateAssignment(selectedScoutId, selectedRegion, selectedTargetType);
-          }}
-          style={({ pressed }) => [styles.assignBtn, pressed ? styles.pressed : null, !selectedScoutId ? styles.assignBtnDisabled : null]}
-          accessibilityRole="button"
-          disabled={!selectedScoutId}
-        >
-          <Text style={styles.assignBtnText}>Create Assignment</Text>
-        </Pressable>
-      </ReferenceCard>
+          {/* Target type selector */}
+          <Text style={styles.label}>Tipo de objetivo</Text>
+          <Text style={styles.targetHint}>
+            El tipo de objetivo no filtra los resultados — aumenta la probabilidad de encontrar ese perfil.
+          </Text>
+          <View style={styles.chipRow}>
+            {SCOUTING_TARGET_TYPES.map((type) => {
+              const active = type === selectedTargetType;
+              return (
+                <Pressable
+                  key={type}
+                  onPress={() => setSelectedTargetType(type)}
+                  style={[styles.chip, active ? styles.chipActive : null]}
+                >
+                  <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{type}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-      <SectionTitle>Active Assignments</SectionTitle>
-      {missions.length ? (
-        missions.map((mission) => {
-          const scout = scouts.find((entry) => entry.id === mission.agentId);
+          {/* Description of selected target */}
+          <View style={styles.descBox}>
+            <Text style={styles.descText}>{TARGET_DESCRIPTIONS[selectedTargetType]}</Text>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              if (!selectedScoutId || !canCreate) return;
+              onCreateAssignment(selectedScoutId, selectedRegion, selectedTargetType);
+            }}
+            style={({ pressed }) => [styles.createBtn, pressed ? styles.pressed : null]}
+            accessibilityRole="button"
+            disabled={!canCreate}
+          >
+            <Text style={styles.createBtnText}>Crear misión</Text>
+          </Pressable>
+        </ReferenceCard>
+      )}
+
+      {/* Active missions */}
+      <SectionTitle>Misiones activas</SectionTitle>
+      {activeMissions.length ? (
+        activeMissions.map((mission) => {
+          const scout = scouts.find((s) => s.id === mission.agentId);
+          const progressPct = Math.min(100, Math.round(mission.weeksElapsed * 14));
           return (
             <ReferenceCard key={mission.assignmentId || `${mission.agentId}_${mission.leagueId}`}>
-              <View style={styles.assignmentHeader}>
-                <View style={styles.assignmentCopy}>
-                  <Text style={styles.title}>{mission.regionLabel || mission.leagueId}</Text>
-                  <Text style={styles.sub}>{scout?.name || mission.agentId} · {mission.targetType || 'General'} · Week {mission.weekStarted}</Text>
+              <View style={styles.missionHeader}>
+                <View style={styles.missionInfo}>
+                  <Text style={styles.missionRegion}>{mission.regionLabel || mission.leagueId}</Text>
+                  <Text style={styles.missionMeta}>{scout?.name ?? mission.agentId} · {mission.targetType}</Text>
                 </View>
-                <Pill label={`${mission.visiblePlayerIds.length} found`} tone="accent" />
+                <Pill label={`${mission.visiblePlayerIds.length} jugadores`} tone="accent" />
               </View>
-              <View style={styles.progressWrap}>
-                <Bar value={Math.min(100, mission.weeksElapsed * 20)} />
+
+              <View style={styles.progressRow}>
+                <Bar value={progressPct} />
               </View>
-              <Text style={styles.progressText}>Weeks active {mission.weeksElapsed} · Reports filed {mission.visiblePlayerIds.length}</Text>
+              <View style={styles.missionStats}>
+                <Text style={styles.missionStat}>Semana inicio: {mission.weekStarted}</Text>
+                <Text style={styles.missionStat}>Sem. activas: {mission.weeksElapsed}</Text>
+                <Text style={styles.missionStat}>Informes: {mission.visiblePlayerIds.length}</Text>
+              </View>
             </ReferenceCard>
           );
         })
       ) : (
         <ReferenceCard>
-          <Text style={styles.placeholder}>No active assignments. Create one above and discovered players will begin appearing on future week advances.</Text>
+          <Text style={styles.emptyText}>
+            No hay misiones activas. Crea una arriba — los jugadores descubiertos aparecerán en las siguientes semanas conforme el explorador trabaje en la zona.
+          </Text>
         </ReferenceCard>
       )}
     </AppShell>
@@ -155,83 +220,110 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    marginTop: 10,
+    marginTop: 14,
     marginBottom: 8,
     color: C.text2,
     fontSize: 10,
     fontWeight: '700',
     fontFamily: 'monospace',
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  choiceWrap: {
+  targetHint: {
+    marginBottom: 8,
+    color: C.text2,
+    fontSize: 11,
+    fontStyle: 'italic',
+    lineHeight: 15,
+  },
+  chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  choiceChip: {
-    paddingHorizontal: 10,
+  chip: {
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: C.bg2,
     borderWidth: 1,
     borderColor: C.line,
   },
-  choiceChipActive: {
+  chipActive: {
     backgroundColor: C.accent,
     borderColor: C.accent,
   },
-  choiceText: {
+  chipText: {
     color: C.text1,
     fontSize: 11,
     fontWeight: '600',
   },
-  choiceTextActive: {
+  chipTextActive: {
     color: C.bg0,
   },
-  assignBtn: {
-    marginTop: 14,
+  descBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: C.bg2,
+  },
+  descText: {
+    color: C.text1,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  createBtn: {
+    marginTop: 16,
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRadius: 12,
     backgroundColor: C.accent,
   },
-  assignBtnDisabled: {
-    opacity: 0.45,
-  },
-  assignBtnText: {
+  createBtnText: {
     color: C.bg0,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
-  assignmentHeader: {
+  missionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  assignmentCopy: {
+  missionInfo: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
-  title: {
+  missionRegion: {
     color: C.text0,
     fontSize: 14,
     fontWeight: '600',
   },
-  sub: {
+  missionMeta: {
     color: C.text2,
     fontSize: 11,
     fontFamily: 'monospace',
   },
-  progressWrap: {
+  progressRow: {
     marginTop: 12,
   },
-  progressText: {
+  missionStats: {
+    flexDirection: 'row',
     marginTop: 8,
+    gap: 14,
+    flexWrap: 'wrap',
+  },
+  missionStat: {
     color: C.text1,
     fontSize: 11,
     fontFamily: 'monospace',
   },
-  placeholder: {
+  emptyTitle: {
+    color: C.text0,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  emptyText: {
     color: C.text1,
     fontSize: 12,
     lineHeight: 18,

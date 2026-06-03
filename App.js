@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { enableScreens } from 'react-native-screens';
 
 import {
@@ -77,6 +78,7 @@ export default function App() {
   const [selectedRoundupTarget, setSelectedRoundupTarget] = useState(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
   const [selectedRecruitId, setSelectedRecruitId] = useState(null);
+  const [selectedPlayoffSeriesId, setSelectedPlayoffSeriesId] = useState(null);
   const [playerProfileReturnScreen, setPlayerProfileReturnScreen] = useState('roster');
   const [recruitProfileReturnScreen, setRecruitProfileReturnScreen] = useState('recruiting');
   const [recruitingOfferDraftReturnScreen, setRecruitingOfferDraftReturnScreen] = useState('offerQueue');
@@ -277,34 +279,20 @@ export default function App() {
 
   async function continueFromPostGameRecap(navigate) {
     const nav = navigate || ((s) => navigateTo(s));
-    if (!careerSave) {
-      nav('dashboard');
-      return;
-    }
-
-    const completedCurrentWeekGame = require('./src/engine/scheduleEngine').getCompletedGameResultForWeek(
-      careerSave,
-      careerSave.state.week,
-    );
-    const shouldAdvanceWeek = Boolean(
-      completedCurrentWeekGame && completedCurrentWeekGame.gameId === selectedCompletedGameId,
-    );
-
-    if (!shouldAdvanceWeek) {
-      setCareerStatusMessage(null);
-      nav('dashboard');
-      return;
-    }
-
-    const result = getAdvanceWeek()(careerSave);
-    if (!result.ok || !result.nextCareerSave) {
-      setCareerStatusMessage(result.message);
-      nav('dashboard');
-      return;
-    }
-
-    await persistCareer(result.nextCareerSave, result.message);
+    setCareerStatusMessage(null);
     setSelectedCompletedGameId(null);
+    // Advance the week automatically so the user lands ready to prepare the next game
+    if (careerSave) {
+      const { advanceWeek } = require('./src/engine/weeklySimulationEngine');
+      const result = advanceWeek(careerSave);
+      if (result.ok && result.nextCareerSave) {
+        await persistCareer(result.nextCareerSave, result.message);
+        nav('dashboard');
+        return;
+      }
+      // If advance fails (e.g. already at end of season), fall back to dashboard
+      setCareerStatusMessage(result.message || null);
+    }
     nav('dashboard');
   }
 
@@ -325,6 +313,7 @@ export default function App() {
     selectedRoundupTarget,
     selectedPlayerId,
     selectedRecruitId,
+    selectedPlayoffSeriesId,
     playerProfileReturnScreen,
     recruitProfileReturnScreen,
     recruitingOfferDraftReturnScreen,
@@ -346,6 +335,7 @@ export default function App() {
     setSelectedRoundupTarget,
     setSelectedPlayerId,
     setSelectedRecruitId,
+    setSelectedPlayoffSeriesId,
     setPlayerProfileReturnScreen,
     setRecruitProfileReturnScreen,
     setRecruitingOfferDraftReturnScreen,
@@ -376,12 +366,14 @@ export default function App() {
   }
 
   return (
-    <AppContext.Provider value={contextValue}>
-      <NavigationContainer ref={navigationRef}>
-        <StatusBar barStyle="light-content" backgroundColor="#08080A" />
-        <AppNavigator />
-      </NavigationContainer>
-    </AppContext.Provider>
+    <SafeAreaProvider>
+      <AppContext.Provider value={contextValue}>
+        <NavigationContainer ref={navigationRef}>
+          <StatusBar barStyle="light-content" backgroundColor="#08080A" />
+          <AppNavigator />
+        </NavigationContainer>
+      </AppContext.Provider>
+    </SafeAreaProvider>
   );
 }
 

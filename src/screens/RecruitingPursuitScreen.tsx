@@ -25,7 +25,7 @@ interface RecruitingPursuitScreenProps {
   onOpenRecruitProfile: (recruitId: string) => void;
   onAddToOfferQueue: (recruitId: string) => void;
   onRemoveFromOfferQueue: (recruitId: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -239,7 +239,7 @@ export default function RecruitingPursuitScreen({
         <GhostButton label="Recruiting Board" onPress={onOpenRecruitingBoard} />
         <GhostButton label="Offers · Decision" onPress={onOpenRecruitingOffers} />
         <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
-        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+        {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
       </View>
     </AppShell>
   );

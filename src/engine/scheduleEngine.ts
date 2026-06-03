@@ -122,6 +122,12 @@ export function getPrimaryLeagueTeams(careerSave: CareerSave): Team[] {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+export function getSecondaryLeagueTeams(careerSave: CareerSave): Team[] {
+  return careerSave.state.teams
+    .filter((team) => team.leagueLevel === 'secondary')
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function rotateTeams(teams: Team[], offset: number): Team[] {
   if (!teams.length) {
     return [];
@@ -136,6 +142,7 @@ function buildScheduledGameForPair(
   leftTeam: Team,
   rightTeam: Team,
   explicitGame?: UpcomingGameContext | null,
+  leagueLevel: 'primary' | 'secondary' = 'primary',
 ): ScheduledGame {
   if (explicitGame) {
     return {
@@ -161,7 +168,7 @@ function buildScheduledGameForPair(
     gameId: `cpu_${careerSave.id}_${careerSave.state.season}_${week}_${homeTeamId}_${awayTeamId}`,
     season: careerSave.state.season,
     week,
-    leagueLevel: 'primary',
+    leagueLevel,
     homeTeamId,
     awayTeamId,
     status: 'scheduled',
@@ -210,6 +217,49 @@ export function getPrimaryLeagueScheduleForWeek(
 
   for (let index = 0; index + 1 < rotatedTeams.length; index += 2) {
     games.push(buildScheduledGameForPair(careerSave, week, rotatedTeams[index], rotatedTeams[index + 1]));
+  }
+
+  return games;
+}
+
+export function getSecondaryLeagueScheduleForWeek(
+  careerSave: CareerSave,
+  week = careerSave.state.week,
+): ScheduledGame[] {
+  const secondaryTeams = getSecondaryLeagueTeams(careerSave);
+  if (secondaryTeams.length < 2) {
+    return [];
+  }
+
+  const selectedTeam = getSelectedTeamFromCareerSave(careerSave);
+  const selectedGameResolution = resolveCurrentSelectedTeamGameForWeek(careerSave, week);
+  const selectedUpcomingGame = selectedGameResolution.ok ? selectedGameResolution.game : null;
+  const games: ScheduledGame[] = [];
+  const usedTeamIds = new Set<string>();
+
+  if (
+    selectedTeam
+    && selectedTeam.leagueLevel === 'secondary'
+    && selectedUpcomingGame
+    && selectedUpcomingGame.week === week
+    && selectedUpcomingGame.opponentLeagueLevel === 'secondary'
+  ) {
+    const opponentTeam = secondaryTeams.find((team) => team.id === selectedUpcomingGame.opponentTeamId) || null;
+    if (opponentTeam) {
+      games.push(buildScheduledGameForPair(careerSave, week, selectedTeam, opponentTeam, selectedUpcomingGame, 'secondary'));
+      usedTeamIds.add(selectedTeam.id);
+      usedTeamIds.add(opponentTeam.id);
+    }
+  }
+
+  const remainingTeams = secondaryTeams.filter((team) => !usedTeamIds.has(team.id));
+  const rotatedTeams = rotateTeams(
+    remainingTeams,
+    stableInt(`${careerSave.id}:${careerSave.state.season}:week:${week}:secondaryPairOffset`, 0, Math.max(0, remainingTeams.length - 1)),
+  );
+
+  for (let index = 0; index + 1 < rotatedTeams.length; index += 2) {
+    games.push(buildScheduledGameForPair(careerSave, week, rotatedTeams[index], rotatedTeams[index + 1], null, 'secondary'));
   }
 
   return games;

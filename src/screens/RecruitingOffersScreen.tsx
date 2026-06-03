@@ -25,7 +25,7 @@ interface RecruitingOffersScreenProps {
   onOpenRecruitProfile: (recruitId: string) => void;
   onSendOffer: (offerId: string) => void;
   onFollowUpOffer: (offerId: string, type: RecruitingOfferFollowUpType) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -156,7 +156,7 @@ export default function RecruitingOffersScreen({
       <View style={styles.actionStack}>
         <PrimaryButton label="Open Offer Queue" sub="Draft new packages from queued targets" onPress={onOpenOfferQueue} />
         <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
-        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+        {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
       </View>
     </AppShell>
   );

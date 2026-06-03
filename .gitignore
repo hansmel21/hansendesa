@@ -41,3 +41,11 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Claude session internals
+.claude/
+
+# Emulator debug screenshots
+emulator-*.png
+roster-live.png
+roster-modal-live.png

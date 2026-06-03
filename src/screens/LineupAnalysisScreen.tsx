@@ -14,7 +14,7 @@ interface LineupAnalysisScreenProps {
   onOpenTeamRoster: () => void;
   onOpenRotation: () => void;
   onOpenTeamStats: () => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -91,7 +91,7 @@ export default function LineupAnalysisScreen({
           <Button label="Team Roster" onPress={onOpenTeamRoster} variant="secondary" />
           <Button label="Manage Rotation" onPress={onOpenRotation} variant="secondary" />
           <Button label="Team Stats" onPress={onOpenTeamStats} variant="secondary" />
-          <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />
+          {__DEV__ && <Button label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} variant="secondary" />}
         </Card>
 
         {statusMessage ? (

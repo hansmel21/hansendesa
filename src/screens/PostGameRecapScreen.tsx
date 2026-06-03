@@ -8,6 +8,7 @@ import Card from '../components/Card';
 import RecapStatCard from '../components/RecapStatCard';
 import { getPostGameRecap } from '../engine/postGameRecapEngine';
 import type { CareerSave } from '../models/CareerSave';
+import { getMonogram } from '../utils/formatters';
 
 type RecapTab = 'box' | 'team' | 'notes' | 'plays';
 
@@ -50,7 +51,7 @@ export default function PostGameRecapScreen({
               <View style={styles.scoreboardRow}>
                 <View style={styles.scoreTeam}>
                   <View style={[styles.logoMark, { backgroundColor: recap.selectedTeamColor }]}>
-                    <Text style={styles.logoText}>{getTeamMonogram(recap.selectedTeamName)}</Text>
+                    <Text style={styles.logoText}>{getMonogram(recap.selectedTeamName)}</Text>
                   </View>
                   <Text style={styles.teamName} numberOfLines={1}>{recap.selectedTeamName}</Text>
                   <Text style={styles.points}>{recap.selectedTeamScore}</Text>
@@ -60,7 +61,7 @@ export default function PostGameRecapScreen({
 
                 <View style={[styles.scoreTeam, styles.scoreTeamRight]}>
                   <View style={[styles.logoMark, { backgroundColor: recap.opponentTeamColor }]}>
-                    <Text style={styles.logoText}>{getTeamMonogram(recap.opponentName)}</Text>
+                    <Text style={styles.logoText}>{getMonogram(recap.opponentName)}</Text>
                   </View>
                   <Text style={[styles.teamName, styles.teamNameRight]} numberOfLines={1}>{recap.opponentName}</Text>
                   <Text style={styles.points}>{recap.opponentScore}</Text>
@@ -77,7 +78,7 @@ export default function PostGameRecapScreen({
                 ) : (
                   <Text style={styles.placeholderText}>No selected-team box score is available for this game.</Text>
                 )}
-
+                <View style={styles.boxScoreDivider} />
                 {recap.opponentBoxScore.length ? (
                   <BoxScoreTable teamName={recap.opponentName} playerStats={recap.opponentBoxScore} />
                 ) : (
@@ -89,8 +90,10 @@ export default function PostGameRecapScreen({
             {activeTab === 'team' ? (
               <Card title="Team Stats">
                 <View style={styles.statGrid}>
-                  {recap.statCards.map((stat) => (
-                    <RecapStatCard key={stat.label} stat={stat} />
+                  {recap.statCards.map((stat, i) => (
+                    <View key={stat.label} style={styles.statGridItem}>
+                      <RecapStatCard stat={stat} />
+                    </View>
                   ))}
                 </View>
               </Card>
@@ -111,17 +114,32 @@ export default function PostGameRecapScreen({
             ) : null}
 
             {activeTab === 'plays' ? (
-              <Card title="Highlights">
-                {recap.playByPlayHighlights.length ? (
-                  <View style={styles.highlightList}>
-                    {recap.playByPlayHighlights.map((event) => (
-                      <View key={`${event.quarter}_${event.clock}_${event.description}`} style={styles.highlightRow}>
-                        <Text style={styles.highlightClock}>Q{event.quarter} {event.clock}</Text>
-                        <Text style={styles.highlightText}>{event.description.replace(/^Q\d\s\d{1,2}:\d{2}\s-\s/, '')}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
+              <Card title="Play by Play">
+                {recap.playByPlayHighlights.length ? (() => {
+                  const byQuarter: Record<number, typeof recap.playByPlayHighlights> = {};
+                  recap.playByPlayHighlights.forEach((e) => {
+                    if (!byQuarter[e.quarter]) byQuarter[e.quarter] = [];
+                    byQuarter[e.quarter].push(e);
+                  });
+                  const quarters = Object.keys(byQuarter).map(Number).sort((a, b) => a - b);
+                  return (
+                    <ScrollView style={styles.playsBox} nestedScrollEnabled showsVerticalScrollIndicator>
+                      {quarters.map((q) => (
+                        <View key={q}>
+                          <View style={styles.quarterHeader}>
+                            <Text style={styles.quarterLabel}>Q{q}</Text>
+                          </View>
+                          {byQuarter[q].map((event) => (
+                            <View key={`${event.quarter}_${event.clock}_${event.description}`} style={styles.highlightRow}>
+                              <Text style={styles.highlightClock}>{event.clock}</Text>
+                              <Text style={styles.highlightText}>{event.description.replace(/^Q\d\s\d{1,2}:\d{2}\s-\s/, '')}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      ))}
+                    </ScrollView>
+                  );
+                })() : (
                   <Text style={styles.placeholderText}>No play-by-play highlights were saved for this game.</Text>
                 )}
               </Card>
@@ -147,9 +165,6 @@ export default function PostGameRecapScreen({
   );
 }
 
-function getTeamMonogram(name: string): string {
-  return name.slice(0, 3).toUpperCase();
-}
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -254,7 +269,37 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  statGridItem: {
+    width: '47%',
+    flexGrow: 1,
+  },
+  boxScoreDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    marginVertical: 16,
+  },
+  playsBox: {
+    maxHeight: 380,
+  },
+  quarterHeader: {
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.07)',
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  quarterLabel: {
+    color: '#E76A33',
+    fontSize: 11,
+    fontWeight: '800',
+    fontFamily: 'monospace',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   factorList: {
     marginTop: 12,

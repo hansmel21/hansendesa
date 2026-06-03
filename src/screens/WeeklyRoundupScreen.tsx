@@ -2,11 +2,11 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppShell from '../components/AppShell';
+import { generateLeagueNews } from '../engine/leagueNewsEngine';
 import { buildWeeklyRoundup, type RoundupTarget } from '../engine/weeklyRoundupEngine';
 import type { CareerSave } from '../models/CareerSave';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', accent: '#E76A33', success: '#5BB389', warn: '#E8B14F', danger: '#E26060' };
-const FONT_MONO = 'monospace';
 
 const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
@@ -27,7 +27,7 @@ interface WeeklyRoundupScreenProps {
   onOpenRecruiting: () => void;
   onOpenLeagueTable: () => void;
   onOpenSelectedRecap: (gameId: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -72,6 +72,7 @@ export default function WeeklyRoundupScreen({
   statusMessage,
 }: WeeklyRoundupScreenProps) {
   const roundup = useMemo(() => (target ? buildWeeklyRoundup(careerSave, target.season, target.week) : null), [careerSave, target]);
+  const leagueNews = useMemo(() => generateLeagueNews(careerSave), [careerSave]);
 
   return (
     <AppShell
@@ -143,6 +144,16 @@ export default function WeeklyRoundupScreen({
                   <Text style={[styles.teamText, result.awayScore > result.homeScore ? styles.teamWinner : styles.teamLoser]}>{result.awayTeamName}</Text>
                 </View>
               </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.sectionTitle}>League News</Text>
+          <View style={styles.newsCard}>
+            {leagueNews.map((item, i) => (
+              <View key={i} style={[styles.newsRow, i < leagueNews.length - 1 ? styles.newsRowBorder : null]}>
+                <Text style={styles.newsBullet}>›</Text>
+                <Text style={styles.newsText}>{item}</Text>
+              </View>
             ))}
           </View>
 
@@ -241,16 +252,50 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     overflow: 'hidden',
   },
+  newsCard: {
+    backgroundColor: C.bg1,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 18,
+    overflow: 'hidden',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  newsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 11,
+    alignItems: 'flex-start',
+  },
+  newsRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+  newsBullet: {
+    color: C.accent,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  newsText: {
+    flex: 1,
+    color: C.text1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    gap: 6,
   },
   rowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: C.line,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   resultSideRight: {
     flex: 1,
@@ -261,33 +306,36 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   teamText: {
-    fontSize: 12,
+    color: C.text1,
+    fontSize: 13,
+    fontWeight: '500',
   },
   teamWinner: {
     color: C.text0,
     fontWeight: '700',
   },
   teamLoser: {
-    color: C.text1,
-    fontWeight: '500',
+    color: C.text2,
   },
   scoreCell: {
-    width: 30,
-    textAlign: 'center',
     color: C.text0,
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '700',
     fontFamily: FONT_MONO,
+    width: 28,
+    textAlign: 'center',
   },
   secondaryBtn: {
-    backgroundColor: C.bg2,
+    backgroundColor: C.bg1,
     borderWidth: 1,
     borderColor: C.line,
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
+    marginTop: 8,
   },
   secondaryBtnText: {
-    color: C.text0,
+    color: C.text1,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -296,14 +344,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
     borderRadius: 18,
-    padding: 20,
+    padding: 24,
+    alignItems: 'center',
   },
   emptyText: {
     color: C.text2,
     fontSize: 13,
-    lineHeight: 19,
-  },
-  pressed: {
-    opacity: 0.78,
+    textAlign: 'center',
   },
 });

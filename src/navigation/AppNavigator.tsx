@@ -110,7 +110,7 @@ function PreferencesRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const { withCoachPreferences } = require('../state/careerStore');
-  if (!ctx.draft) { navigation.navigate('menu'); return null; }
+  if (!ctx.draft) { return null; }
   return (
     <CoachPreferencesScreen
       draft={ctx.draft}
@@ -132,7 +132,7 @@ function ContractOffersRoute() {
   const { acceptCoachContractOffer } = require('../state/careerStore');
   const { getPreferredDraftSlotId } = require('../state/saveStore');
   const getCreateCareerSaveFromAcceptedContract = () => require('../engine/careerEngine').createCareerSaveFromAcceptedContract;
-  if (!ctx.draft) { navigation.navigate('menu'); return null; }
+  if (!ctx.draft) { return null; }
   return (
     <ContractOffersScreen
       draft={ctx.draft}
@@ -164,7 +164,10 @@ function DashboardRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const CareerDashboardScreen = require('../screens/CareerDashboardScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  // Guard: if careerSave isn't in context yet (race between setState + navigate),
+  // render nothing for this tick — React will re-render once state commits.
+  // Do NOT navigate back to menu here; that creates a redirect loop on Continue.
+  if (!ctx.careerSave) { return null; }
   return (
     <CareerDashboardScreen
       careerSave={ctx.careerSave}
@@ -278,6 +281,16 @@ function DashboardRoute() {
         ctx.setCareerStatusMessage(null);
         navigation.navigate('weekly');
       }}
+      onAdvanceWeek={async () => {
+        const advanceWeek = require('../engine/weeklySimulationEngine').advanceWeek;
+        const result = advanceWeek(ctx.careerSave);
+        if (!result.ok || !result.nextCareerSave) {
+          ctx.setCareerStatusMessage(result.message);
+          return;
+        }
+        await ctx.persistCareer(result.nextCareerSave, result.message);
+        navigation.navigate('weekly');
+      }}
       onOpenScheduledGameDetails={() => {
         ctx.setCareerStatusMessage(null);
         navigation.navigate('scheduledGame');
@@ -287,6 +300,27 @@ function DashboardRoute() {
         ctx.setPlayerProfileReturnScreen('dashboard');
         ctx.setCareerStatusMessage(null);
         navigation.navigate('playerProfile');
+      }}
+      onOpenAwards={() => navigation.navigate('awards')}
+      onOpenPlayoffs={() => navigation.navigate('playoffBracket')}
+      onOpenRelegation={() => navigation.navigate('relegation')}
+      onOpenTrades={() => navigation.navigate('trades')}
+      onOpenFinances={() => navigation.navigate('finances')}
+      onStartPlayoffs={async () => {
+        const { generatePlayoffBracket, advanceBracket } = require('../engine/playoffEngine');
+        const bracket = generatePlayoffBracket(ctx.careerSave);
+        const advanced = advanceBracket(bracket, ctx.careerSave);
+        const nextSave = {
+          ...ctx.careerSave,
+          state: { ...ctx.careerSave.state, playoffBracket: advanced, seasonPhase: 'playoffs' },
+        };
+        await ctx.persistCareer(nextSave, 'Cuadro de playoffs generado.');
+        navigation.navigate('playoffBracket');
+      }}
+      onStartNewSeason={async () => {
+        const { startNewSeason } = require('../engine/newSeasonEngine');
+        const nextSave = startNewSeason(ctx.careerSave);
+        await ctx.persistCareer(nextSave, `Temporada ${nextSave.state.season} iniciada. ¡Buena suerte!`);
       }}
       onOpenLegacyPrototype={() => {
         ctx.setLegacyReturnScreen('dashboard');
@@ -302,7 +336,7 @@ function RosterRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const TeamHubScreen = require('../screens/TeamHubScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <TeamHubScreen
       careerSave={ctx.careerSave}
@@ -346,7 +380,7 @@ function RosterRoute() {
       onOpenRotationManager={() => {
         ctx.setCareerStatusMessage(null);
         ctx.setTeamHubTab('rotation');
-        navigation.navigate('rotationManager');
+        navigation.navigate('rotation');
       }}
       statusMessage={ctx.careerStatusMessage}
     />
@@ -357,7 +391,7 @@ function TeamStatsRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const TeamHubScreen = require('../screens/TeamHubScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <TeamHubScreen
       careerSave={ctx.careerSave}
@@ -385,7 +419,7 @@ function TeamStatsRoute() {
       onOpenDevelopmentPreview={() => navigation.navigate('developmentPreview')}
       onOpenRotationManager={() => {
         ctx.setTeamHubTab('stats');
-        navigation.navigate('rotationManager');
+        navigation.navigate('rotation');
       }}
       statusMessage={ctx.careerStatusMessage}
     />
@@ -396,7 +430,7 @@ function PlayerProfileRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const PlayerProfileScreen = require('../screens/PlayerProfileScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <PlayerProfileScreen
       careerSave={ctx.careerSave}
@@ -434,7 +468,7 @@ function DevelopmentPreviewRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const DevelopmentPreviewScreen = require('../screens/DevelopmentPreviewScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <DevelopmentPreviewScreen
       careerSave={ctx.careerSave}
@@ -459,7 +493,7 @@ function RecruitingRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingScreen = require('../screens/RecruitingScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingScreen
       careerSave={ctx.careerSave}
@@ -532,6 +566,10 @@ function RecruitingRoute() {
         }
         openScreen();
       }}
+      onOpenSignings={() => {
+        ctx.setCareerStatusMessage(null);
+        navigation.navigate('signings');
+      }}
       onOpenLegacyPrototype={() => {
         ctx.setLegacyReturnScreen('recruiting');
         navigation.navigate('legacy');
@@ -546,7 +584,7 @@ function RecruitProfileRoute() {
   const navigation = useNavigation<any>();
   const RecruitProfileScreen = require('../screens/RecruitProfileScreen').default;
   const { toggleRecruitWatchlist } = require('../state/careerStore');
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitProfileScreen
       careerSave={ctx.careerSave}
@@ -609,7 +647,7 @@ function RecruitingBoardRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingBoardScreen = require('../screens/RecruitingBoardScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingBoardScreen
       careerSave={ctx.careerSave}
@@ -639,7 +677,7 @@ function RecruitingPursuitRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingPursuitScreen = require('../screens/RecruitingPursuitScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingPursuitScreen
       careerSave={ctx.careerSave}
@@ -674,7 +712,7 @@ function OfferQueueRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingOfferQueueScreen = require('../screens/RecruitingOfferQueueScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingOfferQueueScreen
       careerSave={ctx.careerSave}
@@ -712,7 +750,7 @@ function RecruitingOffersRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingOffersScreen = require('../screens/RecruitingOffersScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingOffersScreen
       careerSave={ctx.careerSave}
@@ -750,7 +788,7 @@ function RecruitingOfferDraftRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RecruitingOfferDraftScreen = require('../screens/RecruitingOfferDraftScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RecruitingOfferDraftScreen
       careerSave={ctx.careerSave}
@@ -805,7 +843,7 @@ function LineupAnalysisRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const TeamHubScreen = require('../screens/TeamHubScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <TeamHubScreen
       careerSave={ctx.careerSave}
@@ -826,7 +864,85 @@ function LineupAnalysisRoute() {
       }}
       onSaveRotation={async (nextCareerSave: any) => ctx.persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
       onOpenDevelopmentPreview={() => navigation.navigate('developmentPreview')}
-      onOpenRotationManager={() => navigation.navigate('rotationManager')}
+      onOpenRotationManager={() => navigation.navigate('rotation')}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+
+function RelegationRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const RelegationScreen = require('../screens/RelegationScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <RelegationScreen
+      careerSave={ctx.careerSave}
+      onBack={() => navigation.navigate('dashboard')}
+      onOpenDashboard={() => navigation.navigate('dashboard')}
+      onOpenTeam={() => navigation.navigate('roster')}
+      onOpenWeek={() => navigation.navigate('weekly')}
+      onOpenLeague={() => navigation.navigate('leagueTable')}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+function SigningsRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const SigningsScreen = require('../screens/SigningsScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <SigningsScreen
+      careerSave={ctx.careerSave}
+      onBack={() => navigation.navigate('recruiting')}
+      onOpenDashboard={() => navigation.navigate('dashboard')}
+      onOpenTeam={() => navigation.navigate('roster')}
+      onOpenWeek={() => navigation.navigate('weekly')}
+      onOpenLeague={() => navigation.navigate('leagueTable')}
+      onSignPlayer={async (offerId: string) => {
+        const result = require('../engine/signingEngine').signPlayer(ctx.careerSave, offerId);
+        if (!result.ok || !result.nextCareerSave) { ctx.setCareerStatusMessage(result.message); return; }
+        await ctx.persistCareer(result.nextCareerSave, result.message);
+      }}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+
+
+function FinancesRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const FinancesScreen = require('../screens/FinancesScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <FinancesScreen
+      careerSave={ctx.careerSave}
+      onBack={() => navigation.goBack()}
+      onCareerSaveUpdate={async (next: any) => {
+        await ctx.persistCareer(next, null);
+      }}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+function TradeRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const TradeScreen = require('../screens/TradeScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <TradeScreen
+      careerSave={ctx.careerSave}
+      onBack={() => navigation.goBack()}
+      onCareerSaveUpdate={async (next: any) => {
+        await ctx.persistCareer(next, null);
+      }}
       statusMessage={ctx.careerStatusMessage}
     />
   );
@@ -836,7 +952,7 @@ function ScoutsRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const ScoutsScreen = require('../screens/ScoutsScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <ScoutsScreen
       careerSave={ctx.careerSave}
@@ -859,7 +975,7 @@ function AssignmentsRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const ScoutAssignmentsScreen = require('../screens/ScoutAssignmentsScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <ScoutAssignmentsScreen
       careerSave={ctx.careerSave}
@@ -882,7 +998,7 @@ function DiscoveredPlayersRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const DiscoveredPlayersScreen = require('../screens/DiscoveredPlayersScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <DiscoveredPlayersScreen
       careerSave={ctx.careerSave}
@@ -905,7 +1021,7 @@ function RotationRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const RotationScreen = require('../screens/RotationScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <RotationScreen
       careerSave={ctx.careerSave}
@@ -925,32 +1041,11 @@ function RotationRoute() {
   );
 }
 
-function RotationManagerRoute() {
-  const ctx = useAppContext();
-  const navigation = useNavigation<any>();
-  const RotationScreen = require('../screens/RotationScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
-  return (
-    <RotationScreen
-      careerSave={ctx.careerSave}
-      onBackToRoster={() => navigation.navigate('roster')}
-      onBackToDashboard={() => navigation.navigate('dashboard')}
-      onOpenLineupAnalysis={() => navigation.navigate('lineupAnalysis')}
-      onCareerSaveChange={(nextCareerSave: any) => {
-        ctx.setCareerStatusMessage(null);
-        ctx.stageCareerSave(nextCareerSave);
-      }}
-      onSaveRotation={async (nextCareerSave: any) => ctx.persistCareer(nextCareerSave, 'Rotation saved to the active career.')}
-      statusMessage={ctx.careerStatusMessage}
-    />
-  );
-}
-
 function WeeklyRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const WeeklySummaryScreen = require('../screens/WeeklySummaryScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <WeeklySummaryScreen
       careerSave={ctx.careerSave}
@@ -1023,7 +1118,7 @@ function LeagueTableRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const LeagueTableScreen = require('../screens/LeagueTableScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <LeagueTableScreen
       careerSave={ctx.careerSave}
@@ -1062,7 +1157,7 @@ function WeeklyRoundupRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const WeeklyRoundupScreen = require('../screens/WeeklyRoundupScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <WeeklyRoundupScreen
       careerSave={ctx.careerSave}
@@ -1096,7 +1191,7 @@ function ScheduledGameRoute() {
   const navigation = useNavigation<any>();
   const ScheduledGameDetailsScreen = require('../screens/ScheduledGameDetailsScreen').default;
   const { updateCareerSaveSelectedGamePlan } = require('../state/careerStore');
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <ScheduledGameDetailsScreen
       careerSave={ctx.careerSave}
@@ -1110,15 +1205,6 @@ function ScheduledGameRoute() {
         ctx.setSelectedCompletedGameId(completedGame.gameId);
         ctx.setCareerStatusMessage(null);
         navigation.navigate('postGameRecap');
-      }}
-      onAdvanceWeek={async () => {
-        const advanceWeek = require('../engine/weeklySimulationEngine').advanceWeek;
-        const result = advanceWeek(ctx.careerSave);
-        if (!result.ok || !result.nextCareerSave) {
-          ctx.setCareerStatusMessage(result.message);
-          return;
-        }
-        await ctx.persistCareer(result.nextCareerSave, result.message);
       }}
       onSaveGamePlan={async (gamePlan: any) => {
         let nextCareerSave = updateCareerSaveSelectedGamePlan(ctx.careerSave, gamePlan);
@@ -1147,7 +1233,7 @@ function SimulateGameRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const SimulateGameScreen = require('../screens/SimulateGameScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <SimulateGameScreen
       careerSave={ctx.careerSave}
@@ -1182,7 +1268,7 @@ function GameHistoryRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const GameHistoryScreen = require('../screens/GameHistoryScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <GameHistoryScreen
       careerSave={ctx.careerSave}
@@ -1213,12 +1299,80 @@ function PostGameRecapRoute() {
   const ctx = useAppContext();
   const navigation = useNavigation<any>();
   const PostGameRecapScreen = require('../screens/PostGameRecapScreen').default;
-  if (!ctx.careerSave) { navigation.navigate('menu'); return null; }
+  if (!ctx.careerSave) { return null; }
   return (
     <PostGameRecapScreen
       careerSave={ctx.careerSave}
       gameId={ctx.selectedCompletedGameId}
       onContinue={() => ctx.continueFromPostGameRecap((screen) => navigation.navigate(screen))}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+function PlayoffBracketRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const PlayoffBracketScreen = require('../screens/PlayoffBracketScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <PlayoffBracketScreen
+      careerSave={ctx.careerSave}
+      onOpenSeries={(seriesId: string) => {
+        ctx.setSelectedPlayoffSeriesId(seriesId);
+        navigation.navigate('playoffSeries');
+      }}
+      onBack={() => navigation.navigate('dashboard')}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+function PlayoffSeriesRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const PlayoffSeriesScreen = require('../screens/PlayoffSeriesScreen').default;
+  const { applyPlayoffGameResult, generatePlayoffBracket } = require('../engine/playoffEngine');
+  if (!ctx.careerSave) { return null; }
+  return (
+    <PlayoffSeriesScreen
+      careerSave={ctx.careerSave}
+      seriesId={ctx.selectedPlayoffSeriesId}
+      onSimulateGame={async () => {
+        // Use simple game simulation result (homeScore/awayScore) for the playoff game
+        const series = [...ctx.careerSave.state.playoffBracket?.cuartos ?? [],
+          ...ctx.careerSave.state.playoffBracket?.semifinal ?? [],
+          ctx.careerSave.state.playoffBracket?.final].find((s) => s?.id === ctx.selectedPlayoffSeriesId);
+        if (!series) return;
+        const { getNextPlayoffGame } = require('../engine/playoffEngine');
+        const nextGame = getNextPlayoffGame(series);
+        if (!nextGame) return;
+        // Simulate scores using the existing simple simulation engine approach
+        const { simulateTeamVsTeam } = require('../engine/playoffSimHelper');
+        const { homeScore, awayScore } = simulateTeamVsTeam(ctx.careerSave, nextGame.homeTeamId, nextGame.awayTeamId);
+        const nextSave = applyPlayoffGameResult(ctx.careerSave, ctx.selectedPlayoffSeriesId, homeScore, awayScore);
+        await ctx.persistCareer(nextSave, `Partido ${nextGame.gameNumber} registrado.`);
+        // If series is now over, navigate back to bracket
+        const updatedSeries = [...nextSave.state.playoffBracket?.cuartos ?? [],
+          ...nextSave.state.playoffBracket?.semifinal ?? [],
+          nextSave.state.playoffBracket?.final].find((s) => s?.id === ctx.selectedPlayoffSeriesId);
+        if (updatedSeries?.winnerId) navigation.navigate('playoffBracket');
+      }}
+      onBack={() => navigation.navigate('playoffBracket')}
+      statusMessage={ctx.careerStatusMessage}
+    />
+  );
+}
+
+function AwardsRoute() {
+  const ctx = useAppContext();
+  const navigation = useNavigation<any>();
+  const AwardsScreen = require('../screens/AwardsScreen').default;
+  if (!ctx.careerSave) { return null; }
+  return (
+    <AwardsScreen
+      careerSave={ctx.careerSave}
+      onBack={() => navigation.goBack()}
       statusMessage={ctx.careerStatusMessage}
     />
   );
@@ -1246,12 +1400,12 @@ export default function AppNavigator() {
       <Stack.Screen name="newCoach" component={NewCoachRoute} />
       <Stack.Screen name="preferences" component={PreferencesRoute} />
       <Stack.Screen name="contractOffers" component={ContractOffersRoute} />
-      <Stack.Screen name="dashboard" component={DashboardRoute} />
-      <Stack.Screen name="roster" component={RosterRoute} />
+      <Stack.Screen name="dashboard" component={DashboardRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="roster" component={RosterRoute} options={{ animation: 'fade' }} />
       <Stack.Screen name="teamStats" component={TeamStatsRoute} />
       <Stack.Screen name="playerProfile" component={PlayerProfileRoute} />
       <Stack.Screen name="developmentPreview" component={DevelopmentPreviewRoute} />
-      <Stack.Screen name="recruiting" component={RecruitingRoute} />
+      <Stack.Screen name="recruiting" component={RecruitingRoute} options={{ animation: 'fade' }} />
       <Stack.Screen name="recruitProfile" component={RecruitProfileRoute} />
       <Stack.Screen name="recruitingBoard" component={RecruitingBoardRoute} />
       <Stack.Screen name="recruitingPursuit" component={RecruitingPursuitRoute} />
@@ -1259,18 +1413,24 @@ export default function AppNavigator() {
       <Stack.Screen name="recruitingOffers" component={RecruitingOffersRoute} />
       <Stack.Screen name="recruitingOfferDraft" component={RecruitingOfferDraftRoute} />
       <Stack.Screen name="lineupAnalysis" component={LineupAnalysisRoute} />
+      <Stack.Screen name="relegation" component={RelegationRoute} />
+      <Stack.Screen name="signings" component={SigningsRoute} />
+      <Stack.Screen name="trades" component={TradeRoute} />
+      <Stack.Screen name="finances" component={FinancesRoute} />
       <Stack.Screen name="scouts" component={ScoutsRoute} />
       <Stack.Screen name="assignments" component={AssignmentsRoute} />
       <Stack.Screen name="discoveredPlayers" component={DiscoveredPlayersRoute} />
       <Stack.Screen name="rotation" component={RotationRoute} />
-      <Stack.Screen name="rotationManager" component={RotationManagerRoute} />
-      <Stack.Screen name="weekly" component={WeeklyRoute} />
-      <Stack.Screen name="leagueTable" component={LeagueTableRoute} />
-      <Stack.Screen name="weeklyRoundup" component={WeeklyRoundupRoute} />
+      <Stack.Screen name="weekly" component={WeeklyRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="leagueTable" component={LeagueTableRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="weeklyRoundup" component={WeeklyRoundupRoute} options={{ animation: 'fade' }} />
       <Stack.Screen name="scheduledGame" component={ScheduledGameRoute} />
       <Stack.Screen name="simulateGame" component={SimulateGameRoute} />
       <Stack.Screen name="gameHistory" component={GameHistoryRoute} />
       <Stack.Screen name="postGameRecap" component={PostGameRecapRoute} />
+      <Stack.Screen name="awards" component={AwardsRoute} />
+      <Stack.Screen name="playoffBracket" component={PlayoffBracketRoute} options={{ animation: 'fade' }} />
+      <Stack.Screen name="playoffSeries" component={PlayoffSeriesRoute} />
       <Stack.Screen name="legacy" component={LegacyRoute} />
     </Stack.Navigator>
   );

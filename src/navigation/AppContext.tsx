@@ -17,6 +17,7 @@ export interface AppContextValue {
   selectedRoundupTarget: any;
   selectedPlayerId: string | null;
   selectedRecruitId: string | null;
+  selectedPlayoffSeriesId: string | null;
   playerProfileReturnScreen: string;
   recruitProfileReturnScreen: string;
   recruitingOfferDraftReturnScreen: string;
@@ -38,6 +39,7 @@ export interface AppContextValue {
   setSelectedRoundupTarget: (target: any) => void;
   setSelectedPlayerId: (id: string | null) => void;
   setSelectedRecruitId: (id: string | null) => void;
+  setSelectedPlayoffSeriesId: (id: string | null) => void;
   setPlayerProfileReturnScreen: (screen: string) => void;
   setRecruitProfileReturnScreen: (screen: string) => void;
   setRecruitingOfferDraftReturnScreen: (screen: string) => void;

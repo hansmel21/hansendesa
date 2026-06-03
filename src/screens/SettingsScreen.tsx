@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import AppShell from '../components/AppShell';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', line: 'rgba(255,255,255,0.07)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', accent: '#E76A33' };
-const FONT_MONO = 'monospace';
 
 interface SettingsScreenProps {
   onBack: () => void;

@@ -1,5 +1,12 @@
 import type { Archetype, PlayerRatings, PlayerSummaryRatings, Position } from './Ratings';
 
+export interface CareerStatLine {
+  season: number;
+  teamId: string;
+  teamName: string;
+  stats: SeasonPlayerStats;
+}
+
 export interface SeasonPlayerStats {
   games: number;
   minutes: number;
@@ -57,11 +64,14 @@ export interface Player extends PlayerSummaryRatings {
   ratings: PlayerRatings;
   teamId?: string;
   leagueLevel?: 'primary' | 'secondary';
+  salary?: number;
+  contractYearsRemaining?: number;
   role?: 'starter' | 'bench' | 'warmer';
   avatar?: string;
   avatarBackground?: string;
   meta?: string;
   seasonStats?: SeasonPlayerStats;
+  careerHistory?: CareerStatLine[];
   recruitingProfile?: RecruitingProfile;
   recruitingState?: RecruitingState;
 }

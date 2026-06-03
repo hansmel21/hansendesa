@@ -1,5 +1,8 @@
 import { DEFENSIVE_SCHEMES, OFFENSIVE_SCHEMES } from '../data/schemes';
-import { getCpuResultsForWeek, simulatePrimaryLeagueCpuGamesForWeek } from './cpuWeeklySimulationEngine';
+import { generateBoardConfidenceReport } from './boardConfidenceEngine';
+import { getCpuResultsForWeek, simulatePrimaryLeagueCpuGamesForWeek, simulateSecondaryLeagueCpuGamesForWeek } from './cpuWeeklySimulationEngine';
+import { generateLeagueNews } from './leagueNewsEngine';
+import { applySeasonStatsAccumulation } from './playerSeasonStatsEngine';
 import {
   applyWeeklyRecruitingContactUpdates,
   getActiveRecruitingSummary,
@@ -10,6 +13,7 @@ import {
 } from './recruitingOfferEngine';
 import { applyWeeklyOfferSoftResponseUpdates, getLatestOfferFollowUpNotes } from './recruitingOfferFollowUpEngine';
 import { applyWeeklyDecisionStageUpdates, getDecisionStageSummary } from './recruitingDecisionStageEngine';
+import { applyWeeklyCommitments } from './commitmentEngine';
 import { applyWeeklyDecisionResponseUpdates, getDecisionResponseSummary } from './recruitingDecisionResponseEngine';
 import {
   applyWeeklyRecruitingBoardUpdates,
@@ -17,6 +21,7 @@ import {
   getRecruitingBoardSummaryCounts,
 } from './recruitingReadinessEngine';
 import { applyWeeklyPlayerDiscovery, getDiscoveredRecruits } from './playerDiscoveryEngine';
+import { canScoutRecruitThisWeek, scoutRecruit } from './scoutingProgressionEngine';
 import {
   getCompletedGameResultForWeek,
   getCurrentSelectedTeamGameForWeek,
@@ -25,7 +30,8 @@ import {
 import { getSelectedTeamStanding } from './standingsEngine';
 import { advanceCareerSaveWeek } from '../state/careerStore';
 import { validateRotation } from './rotationEngine';
-import { canAdvanceWeek, getCurrentSeasonLabel, getMaxAdvanceWeek, getNextWeekNumber } from './seasonEngine';
+import { canAdvanceWeek, getCurrentSeasonLabel, getMaxAdvanceWeek, getNextWeekNumber, isAwardsPhase } from './seasonEngine';
+import { computeSeasonAwards } from './seasonAwardsEngine';
 import type {
   CareerSave,
   WeeklyContextSnapshot,
@@ -238,9 +244,7 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
     otherResults: cpuResults.length
       ? cpuResults.slice(0, 3).map((result) => `${result.summaryText}`)
       : ['Other league results will appear here once CPU weekly simulation runs for the completed week.'],
-    leagueNews: [
-      'League news will become active once weekly match simulation is connected.',
-    ],
+    leagueNews: generateLeagueNews(careerSave),
     playerDevelopmentNotes: [
       'Player development notes will appear here once weekly progression is connected.',
       'No player ratings are being changed in this pass.',
@@ -274,10 +278,7 @@ export function buildWeeklyPlaceholderEvents(careerSave: CareerSave): WeeklyPlac
           ? `Scouting has surfaced ${discoveredPlayers.length} discovered player${discoveredPlayers.length === 1 ? '' : 's'}.`
           : 'Hire a scout and start an assignment to build your discovered-player pool.',
       ],
-    boardConfidence: [
-      'Board confidence is being tracked, but performance evaluation will activate after real match results are connected.',
-      `Current job security label: ${context.jobSecurity}.`,
-    ],
+    boardConfidence: generateBoardConfidenceReport(careerSave).messages,
   };
 }
 
@@ -370,6 +371,23 @@ function buildWeeklySummarySnapshot(
   };
 }
 
+function applyWeeklyScoutingProgression(careerSave: CareerSave): CareerSave {
+  const missions = careerSave.state.scoutingMissions || [];
+  let current = careerSave;
+  for (const mission of missions) {
+    if (mission.status !== 'active') continue;
+    for (const recruitId of mission.visiblePlayerIds) {
+      if (canScoutRecruitThisWeek(current, recruitId)) {
+        const result = scoutRecruit(current, recruitId);
+        if (result.ok && result.nextCareerSave) {
+          current = result.nextCareerSave;
+        }
+      }
+    }
+  }
+  return current;
+}
+
 export function advanceWeek(careerSave: CareerSave | null): AdvanceWeekResult {
   if (!careerSave) {
     return {
@@ -433,25 +451,35 @@ export function advanceWeek(careerSave: CareerSave | null): AdvanceWeekResult {
     };
   }
 
-  const cpuSimulation = simulatePrimaryLeagueCpuGamesForWeek(careerSave, careerSave.state.week);
+  const selectedTeamForSim = getSelectedTeamFromCareerSave(careerSave);
+  const cpuSimulation = selectedTeamForSim?.leagueLevel === 'secondary'
+    ? simulateSecondaryLeagueCpuGamesForWeek(careerSave, careerSave.state.week)
+    : simulatePrimaryLeagueCpuGamesForWeek(careerSave, careerSave.state.week);
   const completionSummary: WeeklyCompletionSummary = {
     cpuGamesSimulated: cpuSimulation.simulatedGames,
     notableCpuResult: cpuSimulation.notableResult,
   };
 
   const discoveryUpdatedCareerSave = applyWeeklyPlayerDiscovery(cpuSimulation.nextCareerSave);
-  const recruitingUpdatedCareerSave = applyWeeklyRecruitingBoardUpdates(discoveryUpdatedCareerSave.nextCareerSave);
+  const scoutingProgressedCareerSave = applyWeeklyScoutingProgression(discoveryUpdatedCareerSave.nextCareerSave);
+  const recruitingUpdatedCareerSave = applyWeeklyRecruitingBoardUpdates(scoutingProgressedCareerSave);
   const recruitingContactUpdatedCareerSave = applyWeeklyRecruitingContactUpdates(recruitingUpdatedCareerSave);
   const offerReviewedCareerSave = applyWeeklyOfferReviewUpdates(recruitingContactUpdatedCareerSave);
   const offerSoftResponseCareerSave = applyWeeklyOfferSoftResponseUpdates(offerReviewedCareerSave);
   const decisionStageUpdatedCareerSave = applyWeeklyDecisionStageUpdates(offerSoftResponseCareerSave);
   const decisionResponseUpdatedCareerSave = applyWeeklyDecisionResponseUpdates(decisionStageUpdatedCareerSave);
-  const weeklySummary = buildWeeklySummarySnapshot(decisionResponseUpdatedCareerSave, rotationReadiness, completionSummary);
+  const commitmentUpdatedCareerSave = applyWeeklyCommitments(decisionResponseUpdatedCareerSave);
+  const statsAccumulatedCareerSave = applySeasonStatsAccumulation(commitmentUpdatedCareerSave);
+  const weeklySummary = buildWeeklySummarySnapshot(statsAccumulatedCareerSave, rotationReadiness, completionSummary);
   const nextWeek = getNextWeekNumber(careerSave);
-  const advancedCareerSave = advanceCareerSaveWeek(decisionResponseUpdatedCareerSave, nextWeek, weeklySummary);
+  const advancedCareerSave = advanceCareerSaveWeek(statsAccumulatedCareerSave, nextWeek, weeklySummary);
   const refreshedWeeklyContext = buildWeeklyContextSnapshot(advancedCareerSave, nextWeek);
-  const nextCareerSave = updateCareerSaveWeeklyContext(advancedCareerSave, refreshedWeeklyContext);
+  const contextCareerSave = updateCareerSaveWeeklyContext(advancedCareerSave, refreshedWeeklyContext);
 
+  // Compute season awards when regular season ends (week 34)
+  const nextCareerSave = isAwardsPhase(contextCareerSave)
+    ? { ...contextCareerSave, state: { ...contextCareerSave.state, seasonAwards: computeSeasonAwards(contextCareerSave), seasonPhase: 'awardsAndSigning' as const } }
+    : contextCareerSave;
   return {
     ok: true,
     message: rotationReadiness.warnings.length

@@ -1,10 +1,11 @@
 import type { Player } from '../models/Player';
 import type { PlayerGameStats, TeamGameStats } from '../models/Game';
+import type { Position } from '../models/Ratings';
 import type { ProjectedGamePlan } from '../models/Schedule';
 import type { Team } from '../models/Team';
 import { allocateIntegerShares, clampNumber } from '../utils/math';
 import { defaultRandomSource, pickWeighted, randomBetween, type RandomSource } from '../utils/random';
-import { autoSetBestRotation, getActiveRotation } from './rotationEngine';
+import { autoSetBestRotation, getActiveRotation, getPositionFitScore } from './rotationEngine';
 
 export interface SimulationPlayerForm {
   label: 'hot' | 'cold' | 'benchSpark' | 'playmaker' | 'dominantBig' | 'defensiveImpact' | 'foulTrouble' | 'steady';
@@ -30,11 +31,46 @@ export interface TeamSimulationPlayerContext {
   role: string;
   form: SimulationPlayerForm;
   usageWeight: number;
+  // Shot zone tendency weights
+  atRimWeight: number;
+  lowPostWeight: number;
   threeWeight: number;
-  insideWeight: number;
+  insideWeight: number; // kept for backwards compat — equals atRimWeight + lowPostWeight
   assistWeight: number;
   reboundWeight: number;
   defensivePlayWeight: number;
+  /** 0.0–1.0. Drains while on court, recovers on bench. Affects shooting, turnovers, defense. */
+  energy: number;
+}
+
+// ─── Fatigue helpers (exported for possessionSimulationEngine) ─────────────────
+
+/** Energy drained per possession while on the court */
+export const ENERGY_DRAIN_PER_POSSESSION = 0.0048;
+/** Energy recovered per possession while on the bench */
+export const ENERGY_RECOVERY_PER_POSSESSION = 0.0095;
+
+export function drainEnergy(ctx: TeamSimulationPlayerContext): void {
+  ctx.energy = Math.max(0.12, ctx.energy - ENERGY_DRAIN_PER_POSSESSION);
+}
+
+export function recoverEnergy(ctx: TeamSimulationPlayerContext): void {
+  ctx.energy = Math.min(1.0, ctx.energy + ENERGY_RECOVERY_PER_POSSESSION);
+}
+
+/** Shooting penalty when energy drops below 0.7 — scales to −0.28 when fully gassed */
+export function getFatigueShootingPenalty(energy: number): number {
+  return -0.28 * Math.max(0, 0.70 - energy);
+}
+
+/** Extra turnover weight when fatigued — kicks in below 0.65 energy */
+export function getFatigueTurnoverBoost(energy: number): number {
+  return 0.05 * Math.max(0, 0.65 - energy);
+}
+
+/** Defensive rating reduction when fatigued — up to −9 pts at zero energy */
+export function getFatigueDefensePenalty(energy: number): number {
+  return -9.0 * Math.max(0, 0.65 - energy);
 }
 
 interface BuildTeamSimulationContextInput {
@@ -117,6 +153,13 @@ function getInsidePlanBonus(player: Player, planText: string): number {
   return bonus;
 }
 
+function getOutOfPositionMultiplier(fitScore: number): number {
+  if (fitScore >= 75) return 1.0;
+  if (fitScore >= 55) return 0.92;
+  if (fitScore >= 45) return 0.84;
+  return 0.74;
+}
+
 function getRoleUsageMultiplier(role: string, isStarter: boolean, form: SimulationPlayerForm): number {
   let multiplier = isStarter ? 1.08 : 0.92;
   if (role === 'starPlayer') multiplier += 0.28;
@@ -135,6 +178,7 @@ function buildContextFromPlayer(
   role: string,
   planText: string,
   form: SimulationPlayerForm,
+  assignedPosition?: Position,
 ): TeamSimulationPlayerContext {
   const usageBase = (
     player.offenseRating * 0.55
@@ -159,6 +203,28 @@ function buildContextFromPlayer(
     + form.defenseModifier * 75
   );
 
+  const positionPenalty = isStarter && assignedPosition
+    ? getOutOfPositionMultiplier(getPositionFitScore(player, assignedPosition))
+    : 1.0;
+
+  // At-rim: athletic finishers, guards/wings attacking the basket
+  const atRimWeight = (
+    player.ratings.insideScoring * 0.6
+    + (player.ratings.speed ?? 70) * 0.2
+    + getInsidePlanBonus(player, planText) * 0.5
+    + form.shootingModifier * 30
+    + (player.primaryPosition === 'PG' || player.primaryPosition === 'SG' ? 8 : 0)
+  ) * positionPenalty;
+
+  // Low post: bigs backing down defenders
+  const lowPostWeight = (
+    player.ratings.insideScoring * 0.55
+    + (player.ratings.strength ?? 70) * 0.15
+    + getInsidePlanBonus(player, planText) * 0.5
+    + form.shootingModifier * 25
+    + (player.primaryPosition === 'PF' || player.primaryPosition === 'C' ? 18 : -4)
+  ) * positionPenalty;
+
   return {
     player,
     playerId: player.id,
@@ -171,12 +237,15 @@ function buildContextFromPlayer(
     isBenchUnit: !isStarter && simulatedMinutes > 0,
     role,
     form,
-    usageWeight: Math.max(1, simulatedMinutes * (usageBase + form.usageModifier * 72) * getRoleUsageMultiplier(role, isStarter, form)),
-    threeWeight: Math.max(1, threeWeight),
-    insideWeight: Math.max(1, insideWeight),
+    usageWeight: Math.max(1, simulatedMinutes * (usageBase + form.usageModifier * 72) * getRoleUsageMultiplier(role, isStarter, form) * positionPenalty),
+    atRimWeight: Math.max(1, atRimWeight),
+    lowPostWeight: Math.max(1, lowPostWeight),
+    threeWeight: Math.max(1, threeWeight * positionPenalty),
+    insideWeight: Math.max(1, insideWeight * positionPenalty), // backwards compat
     assistWeight: Math.max(1, assistWeight),
     reboundWeight: Math.max(1, reboundWeight),
-    defensivePlayWeight: Math.max(1, defensivePlayWeight),
+    defensivePlayWeight: Math.max(1, defensivePlayWeight * positionPenalty),
+    energy: isStarter ? 1.0 : 0.88, // bench players are already rested pre-game
   };
 }
 
@@ -190,84 +259,31 @@ export function buildTeamSimulationContext(input: BuildTeamSimulationContextInpu
     const player = input.team.roster.find((entry) => entry.id === slot.playerId);
     return player ? chooseForm(player, slot.isStarter, rng) : GENERAL_FORM_OPTIONS[GENERAL_FORM_OPTIONS.length - 1];
   });
-
   const slotWeights = slots.map((slot, index) => {
     const form = forms[index];
     const raw = slot.minutes * (1 + ((form?.minuteModifier || 0) * 0.65));
     return Math.max(0.2, raw);
   });
-
   const adjustedMinutes = allocateIntegerShares(200, slotWeights);
   return slots
     .map((slot, index) => {
       const player = input.team.roster.find((entry) => entry.id === slot.playerId);
-      if (!player) {
-        return null;
-      }
-      return buildContextFromPlayer(
-        input.team.id,
-        player,
-        slot.minutes,
-        clampNumber(adjustedMinutes[index] || slot.minutes, 0, 40),
-        slot.isStarter,
-        slot.role,
-        planText,
-        forms[index],
-      );
+      if (!player) return null;
+      return buildContextFromPlayer(input.team.id, player, slot.minutes, clampNumber(adjustedMinutes[index] || slot.minutes, 0, 40), slot.isStarter, slot.role, planText, forms[index], slot.assignedPosition);
     })
     .filter((entry): entry is TeamSimulationPlayerContext => Boolean(entry))
     .sort((left, right) => right.simulatedMinutes - left.simulatedMinutes || right.usageWeight - left.usageWeight);
 }
 
 export function createInitialPlayerStatBook(players: TeamSimulationPlayerContext[]): Record<string, PlayerGameStats> {
-  return Object.fromEntries(players.map((player) => [
-    player.playerId,
-    {
-      playerId: player.playerId,
-      teamId: player.teamId,
-      playerName: player.playerName,
-      position: player.position,
-      minutes: player.simulatedMinutes,
-      points: 0,
-      rebounds: 0,
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-      fgm: 0,
-      fga: 0,
-      threePm: 0,
-      threePa: 0,
-      ftm: 0,
-      fta: 0,
-    },
-  ]));
+  return Object.fromEntries(players.map((player) => [player.playerId, { playerId: player.playerId, teamId: player.teamId, playerName: player.playerName, position: player.position, minutes: player.simulatedMinutes, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0, fgm: 0, fga: 0, threePm: 0, threePa: 0, ftm: 0, fta: 0 }]));
 }
 
 export function createInitialTeamGameStats(teamId: string): TeamGameStats {
-  return {
-    teamId,
-    points: 0,
-    rebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    threePm: 0,
-    threePa: 0,
-    ftm: 0,
-    fta: 0,
-  };
+  return { teamId, points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0, fgm: 0, fga: 0, threePm: 0, threePa: 0, ftm: 0, fta: 0 };
 }
 
-export function finalizePlayerStats(
-  statBook: Record<string, PlayerGameStats>,
-  players: TeamSimulationPlayerContext[],
-): PlayerGameStats[] {
+export function finalizePlayerStats(statBook: Record<string, PlayerGameStats>, players: TeamSimulationPlayerContext[]): PlayerGameStats[] {
   return players
     .map((player) => statBook[player.playerId])
     .filter((entry): entry is PlayerGameStats => Boolean(entry))

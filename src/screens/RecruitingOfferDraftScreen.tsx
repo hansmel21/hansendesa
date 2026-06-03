@@ -42,7 +42,7 @@ interface RecruitingOfferDraftScreenProps {
   onSendOffer: (offerId: string) => void;
   onWithdrawOffer: (offerId: string) => void;
   onFollowUpOffer: (offerId: string, type: RecruitingOfferFollowUpType) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -256,7 +256,7 @@ export default function RecruitingOfferDraftScreen({
         <GhostButton label="Recruit Profile" onPress={() => onOpenRecruitProfile(recruitId)} />
         <GhostButton label="Recruiting Offers" onPress={onOpenRecruitingOffers} />
         <GhostButton label={backButtonLabel} onPress={onBack} />
-        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+        {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
       </View>
     </AppShell>
   );

@@ -1,14 +1,14 @@
 // D:\endesa\src\screens\WeeklySummaryScreen.tsx
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { generateBoardConfidenceReport } from '../engine/boardConfidenceEngine';
 import { getCompletedGameResultForWeek, resolveCurrentSelectedTeamGameForWeek } from '../engine/scheduleEngine';
 import { getCurrentWeekSummary } from '../engine/weeklySimulationEngine';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import type { CareerSave } from '../models/CareerSave';
 import AppShell from '../components/AppShell';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', successSoft: 'rgba(91,179,137,0.14)', warn: '#E8B14F', warnSoft: 'rgba(232,177,79,0.14)', danger: '#E26060', dangerSoft: 'rgba(226,96,96,0.14)' };
-const FONT_MONO = 'monospace';
 
 interface WeeklySummaryScreenProps {
   careerSave: CareerSave;
@@ -22,7 +22,7 @@ interface WeeklySummaryScreenProps {
   onOpenRotation: () => void;
   onOpenScheduledGameDetails: () => void;
   onAdvanceWeek: () => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -144,6 +144,7 @@ export default function WeeklySummaryScreen({
   const selectedTeam = useMemo(() => getSelectedTeamFromCareerSave(careerSave), [careerSave]);
   const completedGame = useMemo(() => getCompletedGameResultForWeek(careerSave, careerSave.state.week), [careerSave]);
   const gameResolution = useMemo(() => resolveCurrentSelectedTeamGameForWeek(careerSave, careerSave.state.week), [careerSave]);
+  const boardReport = useMemo(() => generateBoardConfidenceReport(careerSave), [careerSave]);
 
   const { weeklyContext, rotationReadiness } = weeklySummary;
   const upcomingGame = gameResolution.game || weeklyContext.upcomingGame;
@@ -291,6 +292,16 @@ export default function WeeklySummaryScreen({
         <NavRow label="Weekly Roundup" onPress={onOpenWeeklyRoundup} last />
       </View>
 
+      <SectionTitle label="Board" />
+      <View style={[styles.card, styles.boardCard]}>
+        <View style={[styles.boardBadge, { backgroundColor: boardReport.level === 'secure' ? C.successSoft : boardReport.level === 'comfortable' ? C.accentSoft : boardReport.level === 'pressure' ? C.warnSoft : C.dangerSoft }]}>
+          <Text style={[styles.boardBadgeText, { color: boardReport.level === 'secure' ? C.success : boardReport.level === 'comfortable' ? C.accent : boardReport.level === 'pressure' ? C.warn : C.danger }]}>{boardReport.label.toUpperCase()}</Text>
+        </View>
+        {boardReport.messages.map((msg, i) => (
+          <Text key={i} style={styles.boardMessage}>{msg}</Text>
+        ))}
+      </View>
+
       <SectionTitle label="Upcoming" />
       <View style={styles.card}>
         <NavRow label={upcomingGame ? `${isHome ? 'vs' : '@'} ${upcomingGame.opponentTeamName}` : gameResolution.errorMessage || 'No upcoming game resolved.'} onPress={onOpenScheduledGameDetails} />
@@ -376,6 +387,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
     overflow: 'hidden',
+  },
+  boardCard: {
+    padding: 14,
+    gap: 6,
+  },
+  boardBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+  boardBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: FONT_MONO,
+    letterSpacing: 1,
+  },
+  boardMessage: {
+    color: C.text1,
+    fontSize: 13,
+    lineHeight: 19,
   },
   monogram: {
     alignItems: 'center',
@@ -467,17 +500,14 @@ const styles = StyleSheet.create({
     marginLeft: 56,
   },
   stepBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBadgeText: {
-    color: C.text0,
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONT_MONO,
+    fontSize: 15,
   },
   stepContent: {
     flex: 1,
@@ -487,16 +517,14 @@ const styles = StyleSheet.create({
     color: C.text0,
     fontSize: 14,
     fontWeight: '600',
-    letterSpacing: -0.1,
   },
   stepSub: {
     color: C.text2,
     fontSize: 11,
     fontFamily: FONT_MONO,
-    lineHeight: 15,
   },
   stepPill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
@@ -504,25 +532,26 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     fontFamily: FONT_MONO,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   chevronWrap: {
     width: 16,
+    height: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chevron: {
     width: 7,
     height: 7,
-    borderTopWidth: 1.5,
-    borderRightWidth: 1.5,
+    borderRightWidth: 2,
+    borderTopWidth: 2,
     borderColor: C.text2,
     transform: [{ rotate: '45deg' }],
   },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
@@ -531,7 +560,6 @@ const styles = StyleSheet.create({
     borderBottomColor: C.line,
   },
   navRowLabel: {
-    flex: 1,
     color: C.text0,
     fontSize: 14,
     fontWeight: '500',

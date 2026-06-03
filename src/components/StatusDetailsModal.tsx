@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import StatusPill from './StatusPill';
+import { C, FONT_MONO } from '../theme';
 
 type StatusTone = 'accent' | 'success' | 'warning' | 'danger' | 'muted';
 
@@ -17,7 +18,6 @@ interface StatusDetailsModalProps {
   onClose: () => void;
 }
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', line: 'rgba(255,255,255,0.08)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.68)', text2: 'rgba(245,245,247,0.44)', accent: '#E76A33', success: '#5BB389', warn: '#E8B14F', danger: '#E26060' };
 
 const toneAccent: Record<StatusTone, string> = {
   accent: C.accent,

@@ -39,7 +39,8 @@ function getDefensiveFocus(careerSave: CareerSave, defenseGap: number, paceGap: 
   if (schemeId === 'perimeterPressure') return 'Pressure the perimeter';
   if (schemeId === 'packThePaint') return 'Pack the paint';
   if (schemeId === 'fullCourtPress') return 'Force turnovers';
-  if (schemeId === 'zoneDefense') return 'Stay balanced';
+  if (schemeId === 'zoneDefense') return 'Run zone coverage';
+  if (schemeId === 'switchEverything') return 'Switch all screens';
   if (schemeId === 'manToMan') return 'Avoid foul trouble';
   if (paceGap >= 4) return 'Limit transition';
   return defenseGap < 0 ? 'Protect the rim' : 'Stay balanced';

@@ -39,6 +39,8 @@ export interface TeamGameStats {
   fta: number;
 }
 
+export type ShotZone = 'atRim' | 'lowPost' | 'midRange' | 'threePointer';
+
 export interface PlayByPlayEvent {
   possessionNumber: number;
   quarter: number;
@@ -51,6 +53,12 @@ export interface PlayByPlayEvent {
   homeScore: number;
   awayScore: number;
   description: string;
+  /** Shot zone — only present on shot and rebound events */
+  zone?: ShotZone;
+  /** Index (0–4) of the player carrying the ball at the start of this event */
+  ballCarrierIndex?: number;
+  /** Whether this was a fast-break possession */
+  isFastBreak?: boolean;
 }
 
 export interface GameResult {

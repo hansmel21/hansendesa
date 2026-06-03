@@ -27,7 +27,7 @@ interface RecruitingOfferQueueScreenProps {
   onOpenOfferDraft: (recruitId: string) => void;
   onRemoveRecruit: (recruitId: string) => void;
   onUpdatePriority: (recruitId: string, priority: RecruitBoardPriority) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -155,7 +155,7 @@ export default function RecruitingOfferQueueScreen({
         <GhostButton label="Active Pursuit" onPress={onOpenRecruitingPursuit} />
         <GhostButton label="Recruiting Board" onPress={onOpenRecruitingBoard} />
         <GhostButton label="Back To Dashboard" onPress={onBackToDashboard} />
-        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+        {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
       </View>
     </AppShell>
   );

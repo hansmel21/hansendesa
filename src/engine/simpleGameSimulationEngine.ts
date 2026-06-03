@@ -163,6 +163,8 @@ export function simulateSimpleScheduledGame(careerSave: CareerSave | null): Simp
     awayTeam: careerSave.state.teams.find((team) => team.id === upcomingGame.awayTeamId) || opponentTeam,
     selectedTeamId: selectedTeam.id,
     selectedGamePlan: selectedGamePlan || null,
+    preferredOffensiveScheme: careerSave.preferredOffensiveScheme,
+    preferredDefensiveScheme: careerSave.preferredDefensiveScheme,
     rng: createSeededRandom(simulationSeed),
   });
 

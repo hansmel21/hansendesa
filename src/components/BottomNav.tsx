@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', text0: '#F5F5F7', text2: 'rgba(245,245,247,0.40)', accent: '#E76A33' };
 
 export interface BottomNavItem {
   key: string;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
 
 import AppShell from '../components/AppShell';
@@ -10,9 +10,8 @@ import { getRotationReadiness } from '../engine/weeklySimulationEngine';
 import type { CareerSave } from '../models/CareerSave';
 import type { ProjectedGamePlan } from '../models/Schedule';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', successSoft: 'rgba(91,179,137,0.14)', warn: '#E8B14F', warnSoft: 'rgba(232,177,79,0.14)', danger: '#E26060', dangerSoft: 'rgba(226,96,96,0.14)' };
-const FONT_MONO = 'monospace';
 
 const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
@@ -26,7 +25,6 @@ interface ScheduledGameDetailsScreenProps {
   careerSave: CareerSave;
   onBackToWeeklySummary: () => void;
   onOpenPostGameRecap: () => void;
-  onAdvanceWeek: () => void;
   onSaveGamePlan: (gamePlan: ProjectedGamePlan) => Promise<boolean>;
   onOpenSimulateGame: () => void;
   onOpenDashboard: () => void;
@@ -205,7 +203,6 @@ export default function ScheduledGameDetailsScreen({
   careerSave,
   onBackToWeeklySummary,
   onOpenPostGameRecap,
-  onAdvanceWeek,
   onSaveGamePlan,
   onOpenSimulateGame,
   onOpenDashboard,
@@ -221,6 +218,7 @@ export default function ScheduledGameDetailsScreen({
   const selectedTeam = useMemo(() => getSelectedTeamFromCareerSave(careerSave), [careerSave]);
   const rotationReadiness = useMemo(() => getRotationReadiness(careerSave), [careerSave]);
   const [isSaving, setIsSaving] = useState(false);
+  const [playsTab, setPlaysTab] = useState<'summary' | number>('summary');
 
   const [offenseChoice, setOffenseChoice] = useState(() => resolveOffenseChoice(projectedGamePlan));
   const [defenseChoice, setDefenseChoice] = useState(() => resolveDefenseChoice(projectedGamePlan));
@@ -274,27 +272,59 @@ export default function ScheduledGameDetailsScreen({
         </View>
       </View>
 
-      {isCompleted && completedGame ? (
-        <View style={styles.resultCard}>
-          <View style={styles.resultScoreRow}>
-            <Text style={styles.resultScore}>{completedGame.homeScore}</Text>
-            <Text style={styles.resultDash}>-</Text>
-            <Text style={styles.resultScore}>{completedGame.awayScore}</Text>
+      {isCompleted && completedGame ? (() => {
+        const plays = completedGame.playByPlay || [];
+        const byQuarter: Record<number, typeof plays> = {};
+        plays.forEach((e) => {
+          if (!byQuarter[e.quarter]) byQuarter[e.quarter] = [];
+          byQuarter[e.quarter].push(e);
+        });
+        const quarters = Object.keys(byQuarter).map(Number).sort((a, b) => a - b);
+        return (
+          <View style={styles.resultCard}>
+            <View style={styles.resultScoreRow}>
+              <Text style={styles.resultScore}>{completedGame.homeScore}</Text>
+              <Text style={styles.resultDash}>-</Text>
+              <Text style={styles.resultScore}>{completedGame.awayScore}</Text>
+            </View>
+
+            {/* Sub-tabs */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.playsTabRow} contentContainerStyle={styles.playsTabRowContent}>
+              <Pressable onPress={() => setPlaysTab('summary')} style={[styles.playsTabChip, playsTab === 'summary' && styles.playsTabChipActive]}>
+                <Text style={[styles.playsTabLabel, playsTab === 'summary' && styles.playsTabLabelActive]}>Summary</Text>
+              </Pressable>
+              {quarters.map((q) => (
+                <Pressable key={q} onPress={() => setPlaysTab(q)} style={[styles.playsTabChip, playsTab === q && styles.playsTabChipActive]}>
+                  <Text style={[styles.playsTabLabel, playsTab === q && styles.playsTabLabelActive]}>Q{q}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            {playsTab === 'summary' ? (
+              <>
+                <Text style={styles.resultSummary}>{completedGame.summaryText}</Text>
+                <View style={styles.postGameActionWrap}>
+                  <Pressable onPress={onOpenPostGameRecap} style={({ pressed }) => [styles.postGamePrimaryBtn, pressed ? styles.pressed : null]} accessibilityRole="button">
+                    <Text style={styles.primaryBtnText}>View Full Recap</Text>
+                  </Pressable>
+                </View>
+                <Pressable onPress={onBackToWeeklySummary} style={({ pressed }) => [styles.linkBtn, pressed ? styles.pressed : null]} accessibilityRole="button">
+                  <Text style={styles.linkBtnText}>Open Weekly Checklist</Text>
+                </Pressable>
+              </>
+            ) : (
+              <ScrollView style={styles.playsBox} nestedScrollEnabled showsVerticalScrollIndicator>
+                {(byQuarter[playsTab as number] || []).map((event) => (
+                  <View key={`${event.quarter}_${event.clock}_${event.description}`} style={styles.playsRow}>
+                    <Text style={styles.playsClock}>{event.clock}</Text>
+                    <Text style={styles.playsText}>{event.description.replace(/^Q\d\s\d{1,2}:\d{2}\s-\s/, '')}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
           </View>
-          <Text style={styles.resultSummary}>{completedGame.summaryText}</Text>
-          <View style={styles.postGameActionWrap}>
-            <Pressable onPress={onOpenPostGameRecap} style={({ pressed }) => [styles.postGamePrimaryBtn, pressed ? styles.pressed : null]} accessibilityRole="button">
-              <Text style={styles.primaryBtnText}>Recap</Text>
-            </Pressable>
-            <Pressable onPress={onAdvanceWeek} style={({ pressed }) => [styles.postGameSecondaryBtn, pressed ? styles.pressed : null]} accessibilityRole="button">
-              <Text style={styles.secondaryBtnText}>Advance</Text>
-            </Pressable>
-          </View>
-          <Pressable onPress={onBackToWeeklySummary} style={({ pressed }) => [styles.linkBtn, pressed ? styles.pressed : null]} accessibilityRole="button">
-            <Text style={styles.linkBtnText}>Open Weekly Checklist</Text>
-          </Pressable>
-        </View>
-      ) : null}
+        );
+      })() : null}
 
       {!isCompleted && preview ? (
         <>
@@ -564,7 +594,7 @@ const styles = StyleSheet.create({
   },
   choiceChip: {
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 13,
     borderRadius: 9,
   },
   choiceChipActive: {
@@ -674,13 +704,67 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: C.line,
-    padding: 24,
-    alignItems: 'center',
-    gap: 12,
+    paddingTop: 24,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+    gap: 14,
+  },
+  playsTabRow: {
+    marginHorizontal: -4,
+  },
+  playsTabRowContent: {
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  playsTabChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: C.bg3,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  playsTabChipActive: {
+    backgroundColor: C.accent,
+    borderColor: C.accent,
+  },
+  playsTabLabel: {
+    color: C.text2,
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONT_MONO,
+  },
+  playsTabLabelActive: {
+    color: C.bg0,
+  },
+  playsBox: {
+    maxHeight: 340,
+  },
+  playsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+    alignItems: 'flex-start',
+  },
+  playsClock: {
+    width: 48,
+    color: C.accent,
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: FONT_MONO,
+  },
+  playsText: {
+    flex: 1,
+    color: C.text1,
+    fontSize: 12,
+    lineHeight: 17,
   },
   resultScoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 10,
   },
   resultScore: {
@@ -700,6 +784,5 @@ const styles = StyleSheet.create({
     color: C.text1,
     fontSize: 13,
     lineHeight: 19,
-    textAlign: 'center',
   },
 });

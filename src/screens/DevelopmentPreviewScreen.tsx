@@ -4,16 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import AppShell from '../components/AppShell';
 import { buildDevelopmentPreview } from '../engine/playerDevelopmentPreviewEngine';
 import type { CareerSave } from '../models/CareerSave';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', accent: '#E76A33', success: '#5BB389', warn: '#E8B14F' };
-const FONT_MONO = 'monospace';
 
 interface DevelopmentPreviewScreenProps {
   careerSave: CareerSave;
   onBackToDashboard: () => void;
   onBackToRoster: () => void;
   onOpenPlayerProfile: (playerId: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 

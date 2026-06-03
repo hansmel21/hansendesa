@@ -8,12 +8,12 @@ interface ScreenWrapperProps {
 
 export default function ScreenWrapper({ children, style }: ScreenWrapperProps) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateX = useRef(new Animated.Value(24)).current;
+  const translateX = useRef(new Animated.Value(36)).current;
 
   useEffect(() => {
     const config = {
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
+      duration: 260,
+      easing: Easing.out(Easing.exp),
       useNativeDriver: true,
     };
 

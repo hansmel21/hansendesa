@@ -48,7 +48,7 @@ interface RecruitProfileScreenProps {
   onRemoveFromOfferQueue: (recruitId: string) => void;
   onSendOffer: (offerId: string) => void;
   onShowPlaceholderMessage: (message: string) => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -270,7 +270,7 @@ export default function RecruitProfileScreen({
           label="Offer Logic Notes"
           onPress={() => onShowPlaceholderMessage('Offers remain non-binding. This flow now mirrors the UI_UX layout while keeping the current recruiting simulation rules intact.')}
         />
-        <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />
+        {__DEV__ && <GhostButton label="Open Legacy Prototype" onPress={onOpenLegacyPrototype} />}
       </View>
     </AppShell>
   );

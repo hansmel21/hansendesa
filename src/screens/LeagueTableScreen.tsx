@@ -1,13 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppShell from '../components/AppShell';
-import { buildPrimaryLeagueTable } from '../engine/standingsEngine';
+import { buildPrimaryLeagueTable, buildSecondaryLeagueTable } from '../engine/standingsEngine';
 import { getSelectedTeamFromCareerSave } from '../state/careerStore';
 import type { CareerSave } from '../models/CareerSave';
+import { C, FONT_MONO } from '../theme';
 
-const C = { bg0: '#08080A', bg1: '#101013', bg2: '#16161A', bg3: '#1D1D22', line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.12)', text0: '#F5F5F7', text1: 'rgba(245,245,247,0.66)', text2: 'rgba(245,245,247,0.40)', text3: 'rgba(245,245,247,0.26)', accent: '#E76A33', accentSoft: 'rgba(231,106,51,0.14)', success: '#5BB389', danger: '#E26060' };
-const FONT_MONO = 'monospace';
 
 const bottomNavItems = [
   { key: 'dashboard', label: 'Dashboard' },
@@ -26,7 +25,7 @@ interface LeagueTableScreenProps {
   onOpenRecruiting: () => void;
   onOpenLatestRoundup: () => void;
   onOpenGameHistory: () => void;
-  onOpenLegacyPrototype: () => void;
+  onOpenLegacyPrototype?: () => void;
   statusMessage?: string | null;
 }
 
@@ -66,8 +65,15 @@ export default function LeagueTableScreen({
   onOpenGameHistory,
   statusMessage,
 }: LeagueTableScreenProps) {
-  const table = useMemo(() => buildPrimaryLeagueTable(careerSave), [careerSave]);
   const selectedTeam = useMemo(() => getSelectedTeamFromCareerSave(careerSave), [careerSave]);
+  const primaryTable = useMemo(() => buildPrimaryLeagueTable(careerSave), [careerSave]);
+  const secondaryTable = useMemo(() => buildSecondaryLeagueTable(careerSave), [careerSave]);
+
+  const defaultTab = selectedTeam?.leagueLevel === 'secondary' ? 'secondary' : 'primary';
+  const [activeTab, setActiveTab] = useState<'primary' | 'secondary'>(defaultTab);
+
+  const hasSecondary = secondaryTable.length > 0;
+  const table = activeTab === 'secondary' ? secondaryTable : primaryTable;
 
   return (
     <AppShell
@@ -90,6 +96,29 @@ export default function LeagueTableScreen({
           <Text style={styles.topBarTitle}>League</Text>
         </View>
       </View>
+
+      {hasSecondary ? (
+        <View style={styles.segmentedRow}>
+          <Pressable
+            onPress={() => setActiveTab('primary')}
+            style={[styles.segmentBtn, activeTab === 'primary' ? styles.segmentBtnActive : null]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.segmentLabel, activeTab === 'primary' ? styles.segmentLabelActive : null]}>
+              Liga Endesa (ACB)
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setActiveTab('secondary')}
+            style={[styles.segmentBtn, activeTab === 'secondary' ? styles.segmentBtnActive : null]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.segmentLabel, activeTab === 'secondary' ? styles.segmentLabelActive : null]}>
+              LEB Oro
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={styles.actionRow}>
         <Pressable onPress={onOpenLatestRoundup} style={({ pressed }) => [styles.actionTile, pressed ? styles.pressed : null]} accessibilityRole="button">
@@ -170,6 +199,35 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     letterSpacing: -0.3,
+  },
+  segmentedRow: {
+    flexDirection: 'row',
+    backgroundColor: C.bg1,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.line,
+    padding: 3,
+    marginBottom: 10,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: C.accent,
+  },
+  segmentLabel: {
+    color: C.text2,
+    fontSize: 12,
+    fontWeight: '600',
+    fontFamily: FONT_MONO,
+  },
+  segmentLabelActive: {
+    color: C.text0,
   },
   actionRow: {
     flexDirection: 'row',

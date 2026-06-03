@@ -4,6 +4,7 @@ export const TOTAL_WEEKS = 38;
 export const REGULAR_SEASON_WEEKS = 34;
 export const PLAYOFF_WEEKS = 4;
 export const SIGNING_WINDOW_START_WEEK = 34;
+export const TRADE_DEADLINE_WEEK = 20;
 export const PLAYOFF_START_WEEK = 35;
 
 export const PRIMARY_LEAGUE_TEAM_NAMES = [

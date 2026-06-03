@@ -395,6 +395,18 @@ export interface RecruitingOffer {
   reviewState?: RecruitingOfferReviewState;
 }
 
+export interface CommitmentEvent {
+  id: string;
+  season: number;
+  week: number;
+  createdAt: string;
+  offerId: string;
+  recruitId: string;
+  recruitName: string;
+  outcome: 'committed' | 'rejected';
+  reason: string;
+}
+
 export interface RecruitingStateSnapshot {
   recruitPool: RecruitProspect[];
   discoveredRecruitIds: string[];
@@ -408,4 +420,7 @@ export interface RecruitingStateSnapshot {
   generatedWeek: number | null;
   generatedAt?: string;
   notes: string;
+  committedOfferIds?: string[];
+  signedPlayerIds?: string[];
+  commitmentEvents?: CommitmentEvent[];
 }

@@ -1,4 +1,4 @@
-import type { PlayByPlayEvent } from '../models/Game';
+import type { PlayByPlayEvent, ShotZone } from '../models/Game';
 
 export interface PlayEventInput {
   possessionNumber: number;
@@ -12,6 +12,9 @@ export interface PlayEventInput {
   homeScore: number;
   awayScore: number;
   description: string;
+  zone?: ShotZone;
+  ballCarrierIndex?: number;
+  isFastBreak?: boolean;
 }
 
 export function formatGameClock(totalSecondsRemaining: number): { quarter: number; clock: string } {
@@ -42,6 +45,9 @@ export function createPlayByPlayEvent(input: PlayEventInput): PlayByPlayEvent {
     homeScore: input.homeScore,
     awayScore: input.awayScore,
     description: input.description,
+    zone: input.zone,
+    ballCarrierIndex: input.ballCarrierIndex,
+    isFastBreak: input.isFastBreak,
   };
 }
 

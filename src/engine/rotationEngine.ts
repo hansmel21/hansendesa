@@ -310,10 +310,10 @@ export function validateRotation(rotation: TeamRotation, roster: Player[]): Team
       isValid = false;
     }
     const player = rosterById.get(slot.playerId);
-    if (player && (slot.minutes > 0 || slot.isStarter)) {
+    if (player && slot.isStarter) {
       const fitScore = getPositionFitScore(player, slot.assignedPosition);
       if (fitScore < 45) {
-        warnings.push(`${player.name} is badly out of position at ${slot.assignedPosition}.`);
+        warnings.push(`${player.name} is badly out of position as a starter at ${slot.assignedPosition}.`);
       }
     }
   });
